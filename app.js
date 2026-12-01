@@ -1,0 +1,546 @@
+(function(){
+'use strict';
+var KEY='wishaim.data.v1';
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var uid=function(){return Math.random().toString(36).slice(2,9)};
+
+/* icons */
+var IC={
+ menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+ search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ close:'<path d="M6 6l12 12M18 6L6 18"/>',
+ back:'<path d="M15 5l-7 7 7 7"/>',
+ next:'<path d="M9 5l7 7-7 7"/>',
+ edit:'<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/>',
+ trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ link:'<path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1"/><path d="M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/>',
+ cal:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+ archive:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',
+ grid:'<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/>',
+ export:'<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
+ image:'<rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M5 17l5-4 4 3 2-2 3 3"/>',
+ list:'<path d="M5 7h14M5 12h14M5 17h9"/>',
+ gift:'<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M12 9v11M4 13h16M12 9C10 9 7 8.5 7 6.8S10.5 5 12 9zm0 0c2 0 5-.5 5-2.2S13.5 5 12 9z"/>',
+ cake:'<rect x="4" y="12" width="16" height="8" rx="2"/><path d="M4 16c2 1.5 4 1.5 8 0s6 1.5 8 0M12 12V8M12 5.5v.5"/>',
+ tree:'<path d="M12 3l6 8h-3l4 6H5l4-6H6z"/><path d="M12 17v4"/>',
+ heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+ star:'<path d="M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.3 7.2 18.9l1-5.4-4-3.8 5.4-.7z"/>',
+ plane:'<path d="M3 12l18-8-6 16-3-7z"/><path d="M12 13l9-9"/>',
+ laptop:'<rect x="5" y="5" width="14" height="10" rx="2"/><path d="M3 19h18"/>',
+ shirt:'<path d="M8 4L3 7l2 4 3-1v10h8V10l3 1 2-4-5-3a4 4 0 0 1-8 0z"/>',
+ book:'<path d="M6 4h12v16H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/>',
+ cup:'<path d="M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/>',
+ tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.3"/>',
+ cloud:'<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5 4.8 4.8 0 0 1 17 18z"/>',
+ moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'
+};
+var PICK_ICONS=['list','gift','cake','tree','heart','star','plane','laptop','shirt','book','cup','tag'];
+var COLORS=['pink','peach','butter','mint','sky','lilac'];
+var svg=function(n,c){return '<svg class="ic '+(c||'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(IC[n]||IC.tag)+'</svg>'};
+
+/* dates */
+var MON=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+var MONG=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+var pad=function(n){return n<10?'0'+n:''+n};
+var iso=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+var parse=function(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])};
+var TODAY=(function(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())})();
+var fmtDate=function(s){if(!s)return '';var d=parse(s);return d.getDate()+' '+MONG[d.getMonth()]+(d.getFullYear()!==TODAY.getFullYear()?' '+d.getFullYear():'')};
+var daysLeft=function(s){return Math.round((parse(s)-TODAY)/864e5)};
+var leftText=function(n){if(n===0)return 'сегодня';if(n===1)return 'завтра';if(n<0)return Math.abs(n)+' дн. назад';return 'через '+n+' дн.'};
+var fmtPrice=function(n){return n?Number(n).toLocaleString('ru-RU')+' ₸':'без цены'};
+var addDays=function(n){var d=new Date(TODAY);d.setDate(d.getDate()+n);return iso(d)};
+var nextAnnual=function(m,day){var y=TODAY.getFullYear();var d=new Date(y,m,day);if(d<TODAY)d=new Date(y+1,m,day);return iso(d)};
+
+var PRIO={low:['Низкий',1],mid:['Средний',2],high:['Высокий',3]};
+var STAT={want:'Хочу',reserved:'Зарезервировано',bought:'Куплено',gifted:'Подарено'};
+var REM={none:'Без напоминания',day:'За день',week:'За неделю'};
+
+/* data */
+function seed(){
+  var cats=[
+    {id:'plain',name:'Обычный список',color:'lilac',icon:'list'},
+    {id:'hol',name:'Праздники',color:'pink',icon:'gift'},
+    {id:'bd',name:'Дни рождения',color:'peach',icon:'cake'},
+    {id:'ny',name:'Новый год',color:'mint',icon:'tree'},
+    {id:'me',name:'Подарки себе',color:'butter',icon:'heart'},
+    {id:'trip',name:'Путешествия',color:'sky',icon:'plane'},
+    {id:'tech',name:'Техника',color:'sky',icon:'laptop'},
+    {id:'wear',name:'Одежда',color:'pink',icon:'shirt'},
+    {id:'book',name:'Книги',color:'butter',icon:'book'},
+    {id:'kit',name:'Кухня',color:'mint',icon:'cup'}
+  ];
+  var events=[
+    {id:'e2',title:'Новый год',date:nextAnnual(0,1),type:'holiday',remind:'week',yearly:true},
+    {id:'e3',title:'8 марта',date:nextAnnual(2,8),type:'holiday',remind:'day',yearly:true},
+    {id:'e4',title:'Наурыз',date:nextAnnual(2,21),type:'holiday',remind:'none',yearly:true}
+  ];
+  return {cats:cats,wishes:[],events:events,settings:{theme:'auto'}};
+}
+function rollEvents(){
+  S.events.forEach(function(e){
+    if(!e.yearly)return;
+    var d=parse(e.date),old=e.date;
+    while(d<TODAY){d.setFullYear(d.getFullYear()+1)}
+    e.date=iso(d);
+    if(e.date!==old){S.wishes.forEach(function(w){if(w.eventId===e.id&&w.date===old)w.date=e.date})}
+  });
+}
+var S=load();
+if(!S.settings.theme)S.settings.theme='auto';
+rollEvents();
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.cats&&o.wishes&&o.events&&o.settings)return o}}catch(e){}return seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('Не удалось сохранить: в браузере не хватает места. Уберите фото или сохраните копию данных.');return false}}
+function touch(){save();applyTheme()}
+function applyTheme(){var t=S.settings.theme,r=document.documentElement;if(t==='light'||t==='dark')r.setAttribute('data-theme',t);else r.removeAttribute('data-theme')}
+
+var ui={screen:'home',cat:null,q:'',sort:'new',searchOpen:false,detail:null,calY:TODAY.getFullYear(),calM:TODAY.getMonth(),calSel:null,confirmDel:false,confirmReset:false};
+var catOf=function(id){return S.cats.filter(function(c){return c.id===id})[0]};
+var evOf=function(id){return S.events.filter(function(e){return e.id===id})[0]};
+var wishOf=function(id){return S.wishes.filter(function(w){return w.id===id})[0]};
+var isArch=function(w){return w.status==='bought'||w.status==='gifted'};
+
+/* toast */
+var toastT;
+function toast(msg){var t=$('#toast');t.innerHTML='<div class="toast" role="status">'+esc(msg)+'</div>';clearTimeout(toastT);toastT=setTimeout(function(){t.innerHTML=''},2200)}
+
+/* list helpers */
+function visible(arch){
+  var l=S.wishes.filter(function(w){return arch?isArch(w):!isArch(w)});
+  if(ui.cat)l=l.filter(function(w){return w.cats.indexOf(ui.cat)>-1});
+  if(ui.q){var q=ui.q.toLowerCase();l=l.filter(function(w){return (w.name+' '+w.notes).toLowerCase().indexOf(q)>-1})}
+  var pr={high:3,mid:2,low:1};
+  var s=ui.sort;
+  l=l.slice().sort(function(a,b){
+    if(s==='prio')return pr[b.prio]-pr[a.prio]||b.t-a.t;
+    if(s==='priceAsc')return a.price-b.price;
+    if(s==='priceDesc')return b.price-a.price;
+    if(s==='name')return a.name.localeCompare(b.name,'ru');
+    return b.t-a.t;
+  });
+  return l;
+}
+function wishCard(w){
+  var cats=w.cats.map(catOf).filter(Boolean).map(function(c){return '<i class="k-'+c.color+'">'+esc(c.name)+'</i>'}).join('');
+  var n=PRIO[w.prio][1];
+  var ev=w.eventId&&evOf(w.eventId);
+  return '<button class="wish" data-a="open" data-id="'+w.id+'">'+
+    '<span class="body"><span class="wcats">'+cats+'</span>'+
+    '<span class="wname">'+esc(w.name)+'</span>'+
+    '<span class="wmeta"><span>'+fmtPrice(w.price)+'</span><span class="prio" data-n="'+n+'" title="Приоритет: '+PRIO[w.prio][0]+'"><span></span><span></span><span></span></span>'+
+    (w.status!=='want'?'<span class="pill '+w.status+'">'+STAT[w.status]+'</span>':'')+
+    (ev?'<span>'+esc(ev.title)+'</span>':'')+
+    '</span></span>'+
+    (w.photo?'<img class="wthumb" alt="" src="'+w.photo+'">':'')+'</button>';
+}
+function listHtml(arch){
+  var l=visible(arch);
+  if(!l.length){
+    return '<div class="empty"><b>'+(ui.q?'Ничего не найдено':(arch?'Архив пуст':'Здесь пока пусто'))+'</b>'+
+      (ui.q?'Попробуйте другое слово.':(arch?'Сюда попадают купленные и подаренные желания.':'Нажмите плюс внизу и добавьте первое желание.'))+'</div>';
+  }
+  return l.map(wishCard).join('');
+}
+function sumHtml(arch){
+  var l=visible(arch),sum=l.reduce(function(a,w){return a+(w.price||0)},0);
+  return '<span>'+l.length+' '+plural(l.length,['желание','желания','желаний'])+'</span><span>'+fmtPrice(sum).replace('без цены','0 ₸')+'</span>';
+}
+function plural(n,f){var a=Math.abs(n)%100,b=a%10;if(a>10&&a<20)return f[2];if(b>1&&b<5)return f[1];if(b===1)return f[0];return f[2]}
+
+/* views */
+function homeView(){
+  var arch=ui.screen==='archive';
+  var tags='<button class="chip all '+(ui.cat?'':'on')+'" data-a="cat" data-id="">Все</button>'+
+    S.cats.map(function(c){return '<button class="chip k-'+c.color+' '+(ui.cat===c.id?'on':'')+'" data-a="cat" data-id="'+c.id+'">'+esc(c.name)+'</button>'}).join('');
+  var ups=S.events.filter(function(e){var d=daysLeft(e.date);return e.remind!=='none'&&d>=0&&d<=(e.remind==='day'?1:7)}).sort(function(a,b){return a.date<b.date?-1:1});
+  var banner=(!arch&&!ui.q)?ups.map(function(u){return '<button class="upnext" data-a="goto" data-id="calendar">'+svg('cal')+'<span>'+esc(u.title)+'</span><small>'+leftText(daysLeft(u.date))+'</small></button>'}).join(''):'';
+  var search=ui.searchOpen?'<div class="searchrow"><input id="q" type="search" placeholder="Поиск по желаниям" value="'+esc(ui.q)+'" aria-label="Поиск">'+
+    '<select id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="prio">По приоритету</option><option value="priceAsc">Дешевле</option><option value="priceDesc">Дороже</option><option value="name">По алфавиту</option></select></div>':'';
+  return '<header class="top"><button class="ib" data-a="drawer" aria-label="Меню">'+svg('menu')+'</button>'+
+    '<h1>'+(arch?'Архив':'Wish<span>&amp;</span>Aim')+'</h1>'+
+    '<button class="ib'+(ui.q?' dot':'')+'" data-a="search" aria-label="Поиск и фильтры">'+svg(ui.searchOpen?'close':'search')+'</button></header>'+
+    search+'<div class="tags" role="group" aria-label="Категории">'+tags+'</div>'+
+    '<div class="scroll">'+banner+'<div class="sum" id="sum">'+sumHtml(arch)+'</div><div id="list">'+listHtml(arch)+'</div></div>';
+}
+function catsView(){
+  var rows=S.cats.map(function(c){
+    var n=S.wishes.filter(function(w){return w.cats.indexOf(c.id)>-1&&!isArch(w)}).length;
+    return '<button class="row k-'+c.color+'" data-a="cat-edit" data-id="'+c.id+'"><span class="bub">'+svg(c.icon)+'</span><span class="grow"><b>'+esc(c.name)+'</b></span><span class="cnt">'+n+'</span>'+svg('next')+'</button>';
+  }).join('');
+  return '<header class="top"><button class="ib" data-a="drawer" aria-label="Меню">'+svg('menu')+'</button><h1>Категории</h1><span class="ib"></span></header>'+
+    '<div class="scroll">'+rows+'<button class="btn block" data-a="cat-new" style="margin-top:6px">'+svg('plus')+' Новая категория</button></div>';
+}
+function calView(){
+  var y=ui.calY,m=ui.calM,first=new Date(y,m,1),off=(first.getDay()+6)%7,dim=new Date(y,m+1,0).getDate();
+  var marks={};
+  S.events.forEach(function(e){marks[e.date]=1});
+  S.wishes.forEach(function(w){if(w.date&&!isArch(w))marks[w.date]=1});
+  var cells='';
+  ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(function(d){cells+='<div class="wd">'+d+'</div>'});
+  for(var i=0;i<off;i++)cells+='<div class="day out"></div>';
+  for(var d=1;d<=dim;d++){
+    var s=y+'-'+pad(m+1)+'-'+pad(d);
+    cells+='<button class="day'+(s===iso(TODAY)?' today':'')+(ui.calSel===s?' sel':'')+'" data-a="day" data-id="'+s+'" aria-label="'+d+' '+MONG[m]+'">'+d+(marks[s]?'<i></i>':'')+'</button>';
+  }
+  var evs=S.events.filter(function(e){return ui.calSel?e.date===ui.calSel:(parse(e.date).getMonth()===m&&parse(e.date).getFullYear()===y)}).sort(function(a,b){return a.date<b.date?-1:1});
+  var list=evs.length?evs.map(evCard).join(''):'<div class="empty"><b>'+(ui.calSel?'В этот день ничего нет':'В этом месяце событий нет')+'</b>Добавьте праздник или день рождения.</div>';
+  return '<header class="top"><button class="ib" data-a="drawer" aria-label="Меню">'+svg('menu')+'</button><h1>Календарь</h1><button class="ib" data-a="ev-new" aria-label="Добавить событие">'+svg('plus')+'</button></header>'+
+    '<div class="scroll"><div class="monthbar"><button class="ib" data-a="mon" data-id="-1" aria-label="Предыдущий месяц">'+svg('back')+'</button><b>'+MON[m]+' '+y+'</b><button class="ib" data-a="mon" data-id="1" aria-label="Следующий месяц">'+svg('next')+'</button></div>'+
+    '<div class="grid7">'+cells+'</div>'+
+    '<div class="sectitle">'+(ui.calSel?fmtDate(ui.calSel):'События месяца')+'</div>'+list+'</div>';
+}
+function evCard(e){
+  var ws=S.wishes.filter(function(w){return w.eventId===e.id});
+  var sum=ws.reduce(function(a,w){return a+(w.price||0)},0);
+  var rem=['none','day','week'].map(function(r){return '<button class="'+(e.remind===r?'on':'')+'" data-a="remind" data-id="'+e.id+'" data-v="'+r+'">'+({none:'Нет',day:'За день',week:'За неделю'})[r]+'</button>'}).join('');
+  return '<div class="evt"><header><div><h3>'+esc(e.title)+'</h3><div class="sub">'+fmtDate(e.date)+' · '+leftText(daysLeft(e.date))+'</div></div>'+
+    '<span class="pill">'+(e.type==='birthday'?'День рождения':'Праздник')+'</span></header>'+
+    '<div class="seg mini" role="group" aria-label="Напоминание">'+rem+'</div>'+
+    (ws.length?'<ul>'+ws.map(function(w){return '<li><span>'+esc(w.name)+'</span><span>'+fmtPrice(w.price)+'</span></li>'}).join('')+'</ul><div class="sub" style="margin-top:8px">Бюджет события: <b style="color:var(--fg)">'+fmtPrice(sum)+'</b></div>':'<div class="sub" style="margin-top:10px">К событию пока ничего не привязано.</div>')+
+    '<div class="actions"><button class="btn" data-a="attach-open" data-id="'+e.id+'">'+svg('plus')+' Желание</button><button class="btn danger" data-a="ev-del" data-id="'+e.id+'">'+svg('trash')+' Удалить</button></div></div>';
+}
+function isStandalone(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}
+function profileView(){
+  var s=S.settings;
+  var th=['auto','light','dark'].map(function(t){return '<button class="'+(s.theme===t?'on':'')+'" data-a="theme" data-v="'+t+'">'+({auto:'Авто',light:'Светлая',dark:'Тёмная'})[t]+'</button>'}).join('');
+  var inst='';
+  if(!isStandalone()){
+    inst='<div class="sectitle">Установка</div>'+
+      (deferredPrompt?'<button class="btn primary block" data-a="install">'+svg('plus')+' Установить приложение</button>':'')+
+      '<div class="hint">На телефоне Android: меню браузера → «Установить приложение». На iPhone: «Поделиться» → «На экран Домой». На компьютере: значок установки в адресной строке Chrome.</div>';
+  }
+  return '<header class="top"><button class="ib" data-a="drawer" aria-label="Меню">'+svg('menu')+'</button><h1>Профиль</h1><span class="ib"></span></header>'+
+    '<div class="scroll">'+
+    '<div class="row"><span class="bub k-sky">'+svg('cloud')+'</span><span class="grow"><b>Данные хранятся на этом устройстве</b><small>В браузере. Чтобы перенести их на другое устройство, сохраните копию данных и загрузите её там.</small></span></div>'+
+    '<div class="actions" style="margin:0 0 6px"><button class="btn" data-a="export-json">'+svg('export')+' Сохранить</button><button class="btn" data-a="import-json">'+svg('archive')+' Загрузить</button></div>'+
+    '<input id="import-file" type="file" accept="application/json,.json" hidden>'+
+    inst+
+    '<div class="sectitle">Оформление</div><div class="seg" role="group" aria-label="Тема">'+th+'</div>'+
+    '<div class="sectitle">Прочее</div>'+
+    '<button class="row" data-a="export-open"><span class="bub k-lilac">'+svg('export')+'</span><span class="grow"><b>Экспорт списка</b><small>Скопировать список текстом</small></span>'+svg('next')+'</button>'+
+    '<div class="row"><span class="bub k-peach">'+svg('cal')+'</span><span class="grow"><b>Напоминания</b><small>Показываются на главном экране за неделю или за день до события</small></span></div>'+
+    '<div class="row"><span class="bub k-butter">'+svg('link')+'</span><span class="grow"><b>Поделиться списком</b><small>Появится позже</small></span></div>'+
+    '<div class="row"><span class="bub k-mint">'+svg('tag')+'</span><span class="grow"><b>Язык</b><small>Русский · другие языки позже</small></span></div>'+
+    (ui.confirmReset?'<div class="actions"><button class="btn danger" data-a="reset">Да, удалить всё</button><button class="btn" data-a="reset-no">Оставить</button></div>':'<button class="btn danger block" data-a="reset" style="margin-top:6px">Удалить все данные</button>')+
+    '</div>';
+}
+function detailView(w){
+  var first=catOf(w.cats[0])||S.cats[0];
+  var cats=w.cats.map(catOf).filter(Boolean).map(function(c){return '<span class="chip on k-'+c.color+'" style="height:28px">'+svg(c.icon)+esc(c.name)+'</span>'}).join('');
+  var ev=w.eventId&&evOf(w.eventId);
+  var stat=['want','reserved','bought','gifted'].map(function(k){return '<button class="'+(w.status===k?'on':'')+'" data-a="status" data-v="'+k+'">'+({want:'Хочу',reserved:'Резерв',bought:'Куплено',gifted:'Подарено'})[k]+'</button>'}).join('');
+  return '<header class="top"><button class="ib" data-a="close-detail" aria-label="Назад">'+svg('back')+'</button><h1 style="font-size:15px">Желание</h1><button class="ib" data-a="edit" aria-label="Редактировать">'+svg('edit')+'</button></header>'+
+    '<div class="scroll k-'+first.color+'">'+
+    '<div class="hero">'+(w.photo?'<img alt="" src="'+w.photo+'">':svg(first.icon))+'</div>'+
+    '<h2 class="dname">'+esc(w.name)+'</h2><div class="chips">'+cats+'</div>'+
+    '<div class="facts"><div class="fact"><small>Цена</small><b>'+fmtPrice(w.price)+'</b></div><div class="fact"><small>Приоритет</small><b>'+PRIO[w.prio][0]+'</b></div><div class="fact"><small>К дате</small><b>'+(w.date?fmtDate(w.date):'не задано')+'</b></div></div>'+
+    '<div class="seg" role="group" aria-label="Статус" style="margin-bottom:10px">'+stat+'</div>'+
+    (w.notes?'<div class="block"><small>Заметки</small><p>'+esc(w.notes)+'</p></div>':'')+
+    (ev?'<div class="block"><small>Событие</small><p>'+esc(ev.title)+' · '+fmtDate(ev.date)+'</p></div>':'')+
+    '<div class="actions">'+
+      (w.status==='bought'||w.status==='gifted'?'<button class="btn wide" data-a="status" data-v="want">Вернуть в список</button>':'<button class="btn primary wide" data-a="status" data-v="bought">'+svg('check')+' Отметить купленным</button>')+
+      (w.link?'<a class="btn" href="'+esc(w.link)+'" target="_blank" rel="noopener">'+svg('link')+' Открыть ссылку</a>':'<span class="btn" style="opacity:.45">'+svg('link')+' Нет ссылки</span>')+
+      '<button class="btn" data-a="pick-event">'+svg('cal')+' В событие</button>'+
+      '<button class="btn wide" data-a="move">'+svg('grid')+' Переместить в категории</button>'+
+      (ui.confirmDel?'<button class="btn danger" data-a="del-yes">Удалить насовсем</button><button class="btn" data-a="del-no">Оставить</button>':'<button class="btn danger wide" data-a="del">'+svg('trash')+' Удалить</button>')+
+    '</div></div>';
+}
+function navHtml(){
+  var it=function(id,ic,label){return '<button class="it'+(ui.screen===id?' on':'')+'" data-a="goto" data-id="'+id+'" '+(ui.screen===id?'aria-current="page"':'')+'>'+svg(ic)+'<span>'+label+'</span></button>'};
+  return it('home','list','Список')+it('cats','grid','Категории')+'<button class="plus" data-a="add" aria-label="Добавить желание">'+svg('plus')+'</button>'+it('archive','archive','Архив')+it('profile','user','Профиль');
+}
+
+/* render */
+function render(){
+  var v={home:homeView,archive:homeView,cats:catsView,calendar:calView,profile:profileView}[ui.screen]();
+  $('#screen').innerHTML=v;
+  $('#nav').innerHTML=navHtml();
+  var sel=$('#sort');if(sel)sel.value=ui.sort;
+  renderLayer();
+}
+function renderLayer(){
+  var w=ui.detail&&wishOf(ui.detail);
+  $('#layer').innerHTML=w?'<div class="layer">'+detailView(w)+'</div>':'';
+}
+function refreshList(){
+  var arch=ui.screen==='archive';
+  var l=$('#list');if(l)l.innerHTML=listHtml(arch);
+  var s=$('#sum');if(s)s.innerHTML=sumHtml(arch);
+}
+
+/* sheets */
+function openSheet(html){$('#sheet').innerHTML='<div class="scrim" data-a="scrim"><div class="sheet" role="dialog" aria-modal="true">'+html+'</div></div>'}
+function closeSheet(){$('#sheet').innerHTML=''}
+var tmpPhoto='';
+function chipBtn(c,on){return '<button type="button" class="chip k-'+c.color+(on?' on':'')+'" data-a="chip" data-id="'+c.id+'">'+svg(c.icon)+esc(c.name)+'</button>'}
+
+function wishSheet(w){
+  var e=w||{name:'',notes:'',link:'',price:'',prio:'mid',status:'want',cats:ui.cat?[ui.cat]:[],date:'',eventId:'',photo:''};
+  tmpPhoto=e.photo||'';
+  var prio=['low','mid','high'].map(function(k){return '<button type="button" class="'+(e.prio===k?'on':'')+'" data-a="seg" data-v="'+k+'">'+PRIO[k][0]+'</button>'}).join('');
+  var st=Object.keys(STAT).map(function(k){return '<option value="'+k+'"'+(e.status===k?' selected':'')+'>'+STAT[k]+'</option>'}).join('');
+  var evs='<option value="">Без события</option>'+S.events.map(function(x){return '<option value="'+x.id+'"'+(e.eventId===x.id?' selected':'')+'>'+esc(x.title)+' · '+fmtDate(x.date)+'</option>'}).join('');
+  openSheet('<h2>'+(w?'Редактировать желание':'Новое желание')+'</h2>'+
+    '<label class="f"><span>Название</span><input id="f-name" value="'+esc(e.name)+'" placeholder="Например, блендер" autocomplete="off"><span class="err" id="f-err" hidden>Введите название</span></label>'+
+    '<div class="f"><span>Категории (если не выбрать, будет «Обычный список»)</span><div class="chips" id="f-cats">'+S.cats.map(function(c){return chipBtn(c,e.cats.indexOf(c.id)>-1)}).join('')+'</div></div>'+
+    '<div class="row2"><label class="f"><span>Цена, ₸</span><input id="f-price" inputmode="numeric" value="'+(e.price||'')+'" placeholder="0"></label>'+
+    '<label class="f"><span>Нужно к дате</span><input id="f-date" type="date" value="'+esc(e.date)+'"></label></div>'+
+    '<div class="f"><span>Приоритет</span><div class="seg" id="f-prio">'+prio+'</div></div>'+
+    '<div class="row2"><label class="f"><span>Статус</span><select id="f-status">'+st+'</select></label><label class="f"><span>Событие</span><select id="f-event">'+evs+'</select></label></div>'+
+    '<label class="f"><span>Ссылка на магазин</span><input id="f-link" type="url" value="'+esc(e.link)+'" placeholder="https://"></label>'+
+    '<label class="f"><span>Заметки</span><textarea id="f-notes" placeholder="Размер, цвет, модель">'+esc(e.notes)+'</textarea></label>'+
+    '<div class="f"><span>Фото</span><label class="photo"><input id="f-photo" type="file" accept="image/*"><span class="pv" id="f-pv">'+(e.photo?'<img alt="" src="'+e.photo+'">':svg('image'))+'</span><span>Выбрать фото</span></label></div>'+
+    '<div class="actions"><button class="btn" data-a="close">Отмена</button><button class="btn primary" data-a="save-wish" data-id="'+(w?w.id:'')+'">Сохранить</button></div>');
+  if(!w){var n=$('#f-name');if(n)n.focus()}
+}
+function saveWish(id){
+  var name=$('#f-name').value.trim();
+  if(!name){$('#f-err').hidden=false;$('#f-name').focus();return}
+  var cats=$$('#f-cats .chip.on').map(function(b){return b.dataset.id});
+  if(!cats.length)cats=['plain'];
+  var pb=$('#f-prio .on');
+  var evId=$('#f-event').value,date=$('#f-date').value;
+  if(evId&&!date){var ev=evOf(evId);if(ev)date=ev.date}
+  var data={name:name,cats:cats,price:Number(String($('#f-price').value).replace(/\D/g,''))||0,date:date,prio:pb?pb.dataset.v:'mid',status:$('#f-status').value,eventId:evId,link:$('#f-link').value.trim(),notes:$('#f-notes').value.trim(),photo:tmpPhoto};
+  if(id){Object.assign(wishOf(id),data);toast('Сохранено')}
+  else{S.wishes.push(Object.assign({id:uid(),t:Date.now()},data));toast('Желание добавлено');if(ui.screen!=='home'&&ui.screen!=='archive')ui.screen='home'}
+  touch();closeSheet();render();
+}
+function catSheet(id){
+  var c=id?catOf(id):{name:'',color:'lilac',icon:'tag'};
+  openSheet('<h2>'+(id?'Категория':'Новая категория')+'</h2>'+
+    '<label class="f"><span>Название</span><input id="c-name" value="'+esc(c.name)+'" placeholder="Например, Дом" autocomplete="off"><span class="err" id="c-err" hidden>Введите название</span></label>'+
+    '<div class="f"><span>Цвет</span><div class="swatches" id="c-colors">'+COLORS.map(function(k){return '<button type="button" class="sw k-'+k+(c.color===k?' sel':'')+'" data-a="pick-color" data-v="'+k+'" aria-label="'+k+'"></button>'}).join('')+'</div></div>'+
+    '<div class="f"><span>Иконка</span><div class="icons" id="c-icons">'+PICK_ICONS.map(function(k){return '<button type="button" class="'+(c.icon===k?'sel':'')+'" data-a="pick-icon" data-v="'+k+'" aria-label="'+k+'">'+svg(k)+'</button>'}).join('')+'</div></div>'+
+    '<div class="actions">'+(id&&id!=='plain'?'<button class="btn danger" data-a="cat-del" data-id="'+id+'">'+svg('trash')+' Удалить</button>':'<button class="btn" data-a="close">Отмена</button>')+
+    '<button class="btn primary" data-a="cat-save" data-id="'+(id||'')+'">Сохранить</button></div>');
+}
+function eventSheet(){
+  openSheet('<h2>Новое событие</h2>'+
+    '<label class="f"><span>Название</span><input id="e-title" placeholder="Например, день рождения Айдара" autocomplete="off"><span class="err" id="e-err" hidden>Введите название и дату</span></label>'+
+    '<div class="row2"><label class="f"><span>Дата</span><input id="e-date" type="date" value="'+(ui.calSel||addDays(7))+'"></label>'+
+    '<label class="f"><span>Тип</span><select id="e-type"><option value="birthday">День рождения</option><option value="holiday">Праздник</option></select></label></div>'+
+    '<label class="f"><span>Повтор</span><select id="e-yearly"><option value="1">Каждый год</option><option value="0">Один раз</option></select></label>'+
+    '<div class="f"><span>Напоминание</span><div class="seg" id="e-rem"><button type="button" data-a="seg" data-v="none">Нет</button><button type="button" data-a="seg" data-v="day">За день</button><button type="button" class="on" data-a="seg" data-v="week">За неделю</button></div></div>'+
+    '<div class="actions"><button class="btn" data-a="close">Отмена</button><button class="btn primary" data-a="ev-save">Сохранить</button></div>');
+  $('#e-title').focus();
+}
+function moveSheet(w){
+  openSheet('<h2>Переместить в категории</h2><div class="chips" id="f-cats">'+S.cats.map(function(c){return chipBtn(c,w.cats.indexOf(c.id)>-1)}).join('')+'</div>'+
+    '<div class="actions"><button class="btn" data-a="close">Отмена</button><button class="btn primary" data-a="move-save">Готово</button></div>');
+}
+function pickEventSheet(w){
+  openSheet('<h2>Добавить в событие</h2>'+S.events.slice().sort(function(a,b){return a.date<b.date?-1:1}).map(function(e){
+    return '<button class="row" data-a="set-event" data-id="'+e.id+'"><span class="grow"><b>'+esc(e.title)+'</b><small>'+fmtDate(e.date)+'</small></span>'+(w.eventId===e.id?svg('check'):'')+'</button>';
+  }).join('')+'<button class="btn block" data-a="set-event" data-id="">Убрать из события</button>');
+}
+function attachSheet(evId){
+  var l=S.wishes.filter(function(w){return !isArch(w)&&w.eventId!==evId});
+  openSheet('<h2>Какое желание добавить?</h2>'+(l.length?l.map(function(w){return '<button class="row" data-a="attach" data-id="'+w.id+'" data-ev="'+evId+'"><span class="grow"><b>'+esc(w.name)+'</b><small>'+fmtPrice(w.price)+'</small></span>'+svg('plus')+'</button>'}).join(''):'<div class="empty">Все желания уже привязаны.</div>'));
+}
+function exportSheet(){
+  var groups=S.cats.map(function(c){return {c:c,l:S.wishes.filter(function(w){return w.cats.indexOf(c.id)>-1&&!isArch(w)})}}).filter(function(g){return g.l.length});
+  var total=S.wishes.filter(function(w){return !isArch(w)}).reduce(function(a,w){return a+(w.price||0)},0);
+  openSheet('<h2>Экспорт списка</h2>'+
+    '<div class="xp"><h3>Мой список желаний</h3><div class="sub">Wish&amp;Aim · '+fmtDate(iso(TODAY))+' · всего '+fmtPrice(total)+'</div>'+
+    groups.map(function(g){return '<h4 class="k-'+g.c.color+'" style="color:var(--kf)">'+esc(g.c.name)+'</h4><ul>'+g.l.map(function(w){return '<li><span>'+esc(w.name)+'</span><span>'+fmtPrice(w.price)+'</span></li>'}).join('')+'</ul>'}).join('')+'</div>'+
+    '<p class="sub" style="color:var(--muted);font-size:12px;margin:0 0 12px">Список копируется текстом. Оформление картинкой или PDF добавим позже.</p>'+
+    '<div class="actions"><button class="btn primary" data-a="copy-list">Скопировать текст</button>'+(navigator.share?'<button class="btn" data-a="share-list">Поделиться</button>':'<button class="btn" data-a="close">Закрыть</button>')+'</div>');
+}
+function drawer(){
+  $('#drawer').innerHTML='<div class="drawer" data-a="drawer-close"><nav><h2>Wish<span>&amp;</span>Aim</h2>'+
+    '<button data-a="goto" data-id="calendar">'+svg('cal')+' Календарь событий</button>'+
+    '<button data-a="goto" data-id="archive">'+svg('archive')+' Архив</button>'+
+    '<button data-a="export-open">'+svg('export')+' Экспорт списка</button><span class="grow"></span>'+
+    '<button data-a="goto" data-id="profile">'+svg('user')+' Профиль и настройки</button></nav></div>';
+}
+
+/* actions */
+function go(id){
+  if(id==='calendar'&&ui.screen!=='calendar'){
+    var inMonth=S.events.some(function(e){var d=parse(e.date);return d.getFullYear()===ui.calY&&d.getMonth()===ui.calM});
+    var next=S.events.filter(function(e){return daysLeft(e.date)>=0}).sort(function(a,b){return a.date<b.date?-1:1})[0];
+    if(!inMonth&&next){var nd=parse(next.date);ui.calY=nd.getFullYear();ui.calM=nd.getMonth()}
+    ui.calSel=null;
+  }
+  ui.screen=id;ui.detail=null;ui.confirmDel=false;ui.confirmReset=false;if(id!=='home'&&id!=='archive'){ui.searchOpen=false}$('#drawer').innerHTML='';closeSheet();render()}
+document.addEventListener('click',function(ev){
+  var t=ev.target.closest('[data-a]');
+  if(!t)return;
+  var a=t.dataset.a,id=t.dataset.id,v=t.dataset.v;
+  if(a==='scrim'||a==='drawer-close'){if(ev.target!==t)return}
+  var w=ui.detail?wishOf(ui.detail):null;
+  switch(a){
+    case 'scrim':closeSheet();break;
+    case 'close':closeSheet();break;
+    case 'drawer-close':$('#drawer').innerHTML='';break;
+    case 'drawer':drawer();break;
+    case 'goto':go(id);break;
+    case 'search':ui.searchOpen=!ui.searchOpen;if(!ui.searchOpen){ui.q=''}render();if(ui.searchOpen){var q=$('#q');if(q)q.focus()}break;
+    case 'cat':ui.cat=id||null;render();break;
+    case 'add':wishSheet(null);break;
+    case 'open':ui.detail=id;ui.confirmDel=false;renderLayer();break;
+    case 'close-detail':ui.detail=null;ui.confirmDel=false;render();break;
+    case 'edit':if(w)wishSheet(w);break;
+    case 'status':if(w){w.status=v;touch();toast(v==='bought'?'Отмечено купленным':'Статус: '+STAT[v]);if(isArch(w)&&v!=='want'){ui.detail=null}render()}break;
+    case 'del':ui.confirmDel=true;renderLayer();break;
+    case 'del-no':ui.confirmDel=false;renderLayer();break;
+    case 'del-yes':if(w){S.wishes=S.wishes.filter(function(x){return x.id!==w.id});ui.detail=null;ui.confirmDel=false;touch();toast('Желание удалено');render()}break;
+    case 'move':if(w)moveSheet(w);break;
+    case 'move-save':if(w){var c=$$('#f-cats .chip.on').map(function(b){return b.dataset.id});w.cats=c.length?c:['plain'];touch();closeSheet();render();toast('Категории обновлены')}break;
+    case 'pick-event':if(w)pickEventSheet(w);break;
+    case 'set-event':if(w){w.eventId=id;if(id){var e=evOf(id);if(e&&!w.date)w.date=e.date}touch();closeSheet();render();toast(id?'Добавлено в событие':'Убрано из события')}break;
+    case 'chip':t.classList.toggle('on');break;
+    case 'seg':$$('.seg button',t.parentNode).forEach(function(b){b.classList.remove('on')});t.classList.add('on');break;
+    case 'save-wish':saveWish(id);break;
+    case 'cat-new':catSheet(null);break;
+    case 'cat-edit':catSheet(id);break;
+    case 'pick-color':$$('#c-colors .sw').forEach(function(b){b.classList.remove('sel')});t.classList.add('sel');break;
+    case 'pick-icon':$$('#c-icons button').forEach(function(b){b.classList.remove('sel')});t.classList.add('sel');break;
+    case 'cat-save':
+      var nm=$('#c-name').value.trim();if(!nm){$('#c-err').hidden=false;$('#c-name').focus();break}
+      var col=$('#c-colors .sel'),ic=$('#c-icons .sel');
+      var d={name:nm,color:col?col.dataset.v:'lilac',icon:ic?ic.dataset.v:'tag'};
+      if(id){Object.assign(catOf(id),d)}else{S.cats.push(Object.assign({id:uid()},d))}
+      touch();closeSheet();render();toast('Категория сохранена');break;
+    case 'cat-del':
+      S.cats=S.cats.filter(function(c){return c.id!==id});
+      S.wishes.forEach(function(x){x.cats=x.cats.filter(function(k){return k!==id});if(!x.cats.length)x.cats=['plain']});
+      if(ui.cat===id)ui.cat=null;
+      touch();closeSheet();render();toast('Категория удалена');break;
+    case 'mon':ui.calM+=Number(id);if(ui.calM<0){ui.calM=11;ui.calY--}if(ui.calM>11){ui.calM=0;ui.calY++}ui.calSel=null;render();break;
+    case 'day':ui.calSel=ui.calSel===id?null:id;render();break;
+    case 'ev-new':eventSheet();break;
+    case 'ev-save':
+      var tt=$('#e-title').value.trim(),dd=$('#e-date').value;
+      if(!tt||!dd){$('#e-err').hidden=false;break}
+      var rb=$('#e-rem .on');
+      S.events.push({id:uid(),title:tt,date:dd,type:$('#e-type').value,remind:rb?rb.dataset.v:'week',yearly:$('#e-yearly').value==='1'});
+      var nd=parse(dd);ui.calY=nd.getFullYear();ui.calM=nd.getMonth();ui.calSel=null;
+      touch();closeSheet();render();toast('Событие добавлено');break;
+    case 'ev-del':
+      S.events=S.events.filter(function(e){return e.id!==id});
+      S.wishes.forEach(function(x){if(x.eventId===id)x.eventId=''});
+      touch();render();toast('Событие удалено');break;
+    case 'remind':{var e2=evOf(id);e2.remind=v;touch();render();toast(v==='none'?'Напоминание выключено':'Напомним '+REM[v].toLowerCase()+' до события')}break;
+    case 'attach-open':attachSheet(id);break;
+    case 'attach':{var w2=wishOf(id);w2.eventId=t.dataset.ev;var e3=evOf(t.dataset.ev);if(e3&&!w2.date)w2.date=e3.date;touch();closeSheet();render();toast('Добавлено в событие')}break;
+    case 'theme':S.settings.theme=v;save();applyTheme();render();break;
+    case 'export-json':exportJson();break;
+    case 'import-json':{var inp=$('#import-file');if(inp)inp.click()}break;
+    case 'import-yes':doImport();break;
+    case 'install':if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;render()}break;
+    case 'copy-list':if(!S.wishes.some(function(x){return !isArch(x)})){toast('Список пока пуст')}else{copyText(listText())}break;
+    case 'share-list':if(navigator.share){navigator.share({title:'Мой список желаний',text:listText()}).catch(function(){})}break;
+    case 'export-open':$('#drawer').innerHTML='';exportSheet();break;
+    case 'reset':
+      if(!ui.confirmReset){ui.confirmReset=true;render();break}
+      S=seed();rollEvents();ui.confirmReset=false;ui.cat=null;ui.q='';ui.detail=null;ui.screen='home';ui.searchOpen=false;ui.calSel=null;
+      save();applyTheme();closeSheet();$('#drawer').innerHTML='';render();toast('Данные удалены');break;
+    case 'reset-no':ui.confirmReset=false;render();break;
+  }
+});
+document.addEventListener('input',function(ev){
+  var t=ev.target;
+  if(t.id==='q'){ui.q=t.value;refreshList();var b=$('.top .ib:last-child');if(b)b.classList.toggle('dot',!!ui.q)}
+  if(t.id==='f-name'&&t.value.trim()){var er=$('#f-err');if(er)er.hidden=true}
+});
+document.addEventListener('change',function(ev){
+  var t=ev.target;
+  if(t.id==='sort'){ui.sort=t.value;refreshList()}
+  if(t.id==='import-file'&&t.files&&t.files[0]){readImport(t.files[0]);t.value=''}
+  if(t.id==='f-photo'&&t.files&&t.files[0]){
+    var fr=new FileReader();
+    fr.onload=function(){
+      var im=new Image();
+      im.onload=function(){
+        var k=Math.min(1,480/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+        cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+        cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+        tmpPhoto=cv.toDataURL('image/jpeg',.8);
+        var pv=$('#f-pv');if(pv)pv.innerHTML='<img alt="" src="'+tmpPhoto+'">';
+      };
+      im.src=fr.result;
+    };
+    fr.readAsDataURL(t.files[0]);
+  }
+});
+document.addEventListener('keydown',function(ev){
+  if(ev.key==='Escape'){if($('#sheet').innerHTML)closeSheet();else if($('#drawer').innerHTML)$('#drawer').innerHTML='';else if(ui.detail){ui.detail=null;render()}}
+});
+
+/* data copy, text export */
+function exportJson(){
+  var blob=new Blob([JSON.stringify({app:'wishaim',version:1,data:S},null,2)],{type:'application/json'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='wishaim-'+iso(TODAY)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},1500);
+  toast('Копия сохранена в загрузки');
+}
+var pendingImport=null;
+function readImport(file){
+  var fr=new FileReader();
+  fr.onload=function(){
+    try{
+      var o=JSON.parse(fr.result),d=o&&o.data?o.data:o;
+      if(!d||!Array.isArray(d.cats)||!Array.isArray(d.wishes)||!Array.isArray(d.events))throw 0;
+      d.cats.forEach(function(c){if(typeof c.id!=='string'||typeof c.name!=='string')throw 0;c.color=COLORS.indexOf(c.color)>-1?c.color:'lilac';c.icon=IC[c.icon]?c.icon:'tag'});
+      d.wishes.forEach(function(w){
+        if(typeof w.name!=='string'||!Array.isArray(w.cats))throw 0;
+        w.id=w.id||uid();w.t=Number(w.t)||0;w.price=Number(w.price)||0;w.prio=PRIO[w.prio]?w.prio:'mid';w.status=STAT[w.status]?w.status:'want';
+        w.notes=w.notes||'';w.link=w.link||'';w.date=w.date||'';w.eventId=w.eventId||'';w.photo=w.photo||'';
+      });
+      d.events.forEach(function(e){if(typeof e.id!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.date||''))throw 0;e.title=e.title||'Событие';e.type=e.type==='birthday'?'birthday':'holiday';e.remind=REM[e.remind]?e.remind:'none'});
+      d.settings=d.settings&&typeof d.settings==='object'?d.settings:{theme:'auto'};
+      pendingImport=d;
+      openSheet('<h2>Заменить данные?</h2><p style="margin:0">В копии '+d.wishes.length+' '+plural(d.wishes.length,['желание','желания','желаний'])+' и '+d.cats.length+' '+plural(d.cats.length,['категория','категории','категорий'])+'. Данные на этом устройстве будут заменены.</p>'+
+        '<div class="actions"><button class="btn" data-a="close">Отмена</button><button class="btn primary" data-a="import-yes">Заменить</button></div>');
+    }catch(e){toast('Это не копия Wish&Aim')}
+  };
+  fr.onerror=function(){toast('Не удалось прочитать файл')};
+  fr.readAsText(file);
+}
+function doImport(){
+  if(!pendingImport)return;
+  S=pendingImport;pendingImport=null;
+  if(!S.settings.theme)S.settings.theme='auto';
+  rollEvents();ui.cat=null;ui.detail=null;ui.q='';
+  touch();closeSheet();render();toast('Данные загружены');
+}
+function listText(){
+  var out=['Мой список желаний · '+fmtDate(iso(TODAY)),''];
+  S.cats.forEach(function(c){
+    var l=S.wishes.filter(function(w){return w.cats.indexOf(c.id)>-1&&!isArch(w)});
+    if(!l.length)return;
+    out.push(c.name);
+    l.forEach(function(w){out.push('• '+w.name+(w.price?' — '+fmtPrice(w.price):''))});
+    out.push('');
+  });
+  return out.join('\n').trim();
+}
+function copyText(txt){
+  function fb(){
+    var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    var ok=false;try{ok=document.execCommand('copy')}catch(e){}
+    ta.remove();toast(ok?'Список скопирован':'Не удалось скопировать');
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){toast('Список скопирован')},fb)}else{fb()}
+}
+
+/* install prompt, offline cache, persistent storage */
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;if(ui.screen==='profile')render()});
+window.addEventListener('appinstalled',function(){deferredPrompt=null;if(ui.screen==='profile')render()});
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){})}
+
+applyTheme();
+render();
+})();

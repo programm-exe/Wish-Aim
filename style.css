@@ -201,7 +201,6 @@ button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
 .evt .mini{margin:10px 0 0}
 .evt ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
 .evt li{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:var(--surface2);font-size:13px}
-.evt li span:last-child{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sectitle{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:16px 2px 8px}
 
 .switch{width:46px;height:28px;border-radius:14px;background:var(--surface2);position:relative;flex:none;transition:background .15s}
@@ -240,3 +239,8 @@ button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
   .sheet{padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 }
 
+/* pins */
+.ic.pinmark{width:14px;height:14px;color:var(--accent);fill:currentColor;fill-opacity:.22;margin-right:5px;vertical-align:-2px}
+.hbtns{display:flex;gap:2px}
+.ib.pinned{color:var(--accent);background:var(--surface2)}
+.ib.pinned .ic{fill:currentColor;fill-opacity:.22}

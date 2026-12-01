@@ -37,7 +37,8 @@ var IC={
  cup:'<path d="M5 8h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/>',
  tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.3"/>',
  cloud:'<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5 4.8 4.8 0 0 1 17 18z"/>',
- moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'
+ moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+ pin:'<path d="M9 4h6l-1 5.5 3 3H7l3-3z"/><path d="M12 12.5V20"/>'
 };
 var PICK_ICONS=['list','gift','cake','tree','heart','star','plane','laptop','shirt','book','cup','tag'];
 var COLORS=['pink','peach','butter','mint','sky','lilac'];
@@ -117,6 +118,8 @@ function visible(arch){
   var pr={high:3,mid:2,low:1};
   var s=ui.sort;
   l=l.slice().sort(function(a,b){
+    var pa=a.pinned?1:0,pb=b.pinned?1:0;
+    if(pa!==pb)return pb-pa;
     if(s==='prio')return pr[b.prio]-pr[a.prio]||b.t-a.t;
     if(s==='priceAsc')return a.price-b.price;
     if(s==='priceDesc')return b.price-a.price;
@@ -131,8 +134,8 @@ function wishCard(w){
   var ev=w.eventId&&evOf(w.eventId);
   return '<button class="wish" data-a="open" data-id="'+w.id+'">'+
     '<span class="body"><span class="wcats">'+cats+'</span>'+
-    '<span class="wname">'+esc(w.name)+'</span>'+
-    '<span class="wmeta"><span>'+fmtPrice(w.price)+'</span><span class="prio" data-n="'+n+'" title="Приоритет: '+PRIO[w.prio][0]+'"><span></span><span></span><span></span></span>'+
+    '<span class="wname">'+(w.pinned?svg('pin','pinmark'):'')+esc(w.name)+'</span>'+
+    '<span class="wmeta">'+(w.price?'<span>'+fmtPrice(w.price)+'</span>':'')+'<span class="prio" data-n="'+n+'" title="Приоритет: '+PRIO[w.prio][0]+'"><span></span><span></span><span></span></span>'+
     (w.status!=='want'?'<span class="pill '+w.status+'">'+STAT[w.status]+'</span>':'')+
     (ev?'<span>'+esc(ev.title)+'</span>':'')+
     '</span></span>'+
@@ -147,8 +150,8 @@ function listHtml(arch){
   return l.map(wishCard).join('');
 }
 function sumHtml(arch){
-  var l=visible(arch),sum=l.reduce(function(a,w){return a+(w.price||0)},0);
-  return '<span>'+l.length+' '+plural(l.length,['желание','желания','желаний'])+'</span><span>'+fmtPrice(sum).replace('без цены','0 ₸')+'</span>';
+  var l=visible(arch);
+  return '<span>'+l.length+' '+plural(l.length,['желание','желания','желаний'])+'</span>';
 }
 function plural(n,f){var a=Math.abs(n)%100,b=a%10;if(a>10&&a<20)return f[2];if(b>1&&b<5)return f[1];if(b===1)return f[0];return f[2]}
 
@@ -196,12 +199,11 @@ function calView(){
 }
 function evCard(e){
   var ws=S.wishes.filter(function(w){return w.eventId===e.id});
-  var sum=ws.reduce(function(a,w){return a+(w.price||0)},0);
   var rem=['none','day','week'].map(function(r){return '<button class="'+(e.remind===r?'on':'')+'" data-a="remind" data-id="'+e.id+'" data-v="'+r+'">'+({none:'Нет',day:'За день',week:'За неделю'})[r]+'</button>'}).join('');
   return '<div class="evt"><header><div><h3>'+esc(e.title)+'</h3><div class="sub">'+fmtDate(e.date)+' · '+leftText(daysLeft(e.date))+'</div></div>'+
     '<span class="pill">'+(e.type==='birthday'?'День рождения':'Праздник')+'</span></header>'+
     '<div class="seg mini" role="group" aria-label="Напоминание">'+rem+'</div>'+
-    (ws.length?'<ul>'+ws.map(function(w){return '<li><span>'+esc(w.name)+'</span><span>'+fmtPrice(w.price)+'</span></li>'}).join('')+'</ul><div class="sub" style="margin-top:8px">Бюджет события: <b style="color:var(--fg)">'+fmtPrice(sum)+'</b></div>':'<div class="sub" style="margin-top:10px">К событию пока ничего не привязано.</div>')+
+    (ws.length?'<ul>'+ws.map(function(w){return '<li><span>'+esc(w.name)+'</span></li>'}).join('')+'</ul>':'<div class="sub" style="margin-top:10px">К событию пока ничего не привязано.</div>')+
     '<div class="actions"><button class="btn" data-a="attach-open" data-id="'+e.id+'">'+svg('plus')+' Желание</button><button class="btn danger" data-a="ev-del" data-id="'+e.id+'">'+svg('trash')+' Удалить</button></div></div>';
 }
 function isStandalone(){return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true}
@@ -234,11 +236,12 @@ function detailView(w){
   var cats=w.cats.map(catOf).filter(Boolean).map(function(c){return '<span class="chip on k-'+c.color+'" style="height:28px">'+svg(c.icon)+esc(c.name)+'</span>'}).join('');
   var ev=w.eventId&&evOf(w.eventId);
   var stat=['want','reserved','bought','gifted'].map(function(k){return '<button class="'+(w.status===k?'on':'')+'" data-a="status" data-v="'+k+'">'+({want:'Хочу',reserved:'Резерв',bought:'Куплено',gifted:'Подарено'})[k]+'</button>'}).join('');
-  return '<header class="top"><button class="ib" data-a="close-detail" aria-label="Назад">'+svg('back')+'</button><h1 style="font-size:15px">Желание</h1><button class="ib" data-a="edit" aria-label="Редактировать">'+svg('edit')+'</button></header>'+
+  var pinBtn=isArch(w)?'':'<button class="ib'+(w.pinned?' pinned':'')+'" data-a="pin" aria-pressed="'+(w.pinned?'true':'false')+'" aria-label="'+(w.pinned?'Открепить':'Закрепить')+'" title="'+(w.pinned?'Открепить':'Закрепить')+'">'+svg('pin')+'</button>';
+  return '<header class="top"><button class="ib" data-a="close-detail" aria-label="Назад">'+svg('back')+'</button><h1 style="font-size:15px">Желание</h1><span class="hbtns">'+pinBtn+'<button class="ib" data-a="edit" aria-label="Редактировать">'+svg('edit')+'</button></span></header>'+
     '<div class="scroll k-'+first.color+'">'+
     '<div class="hero">'+(w.photo?'<img alt="" src="'+w.photo+'">':svg(first.icon))+'</div>'+
     '<h2 class="dname">'+esc(w.name)+'</h2><div class="chips">'+cats+'</div>'+
-    '<div class="facts"><div class="fact"><small>Цена</small><b>'+fmtPrice(w.price)+'</b></div><div class="fact"><small>Приоритет</small><b>'+PRIO[w.prio][0]+'</b></div><div class="fact"><small>К дате</small><b>'+(w.date?fmtDate(w.date):'не задано')+'</b></div></div>'+
+    '<div class="facts"><div class="fact"><small>Цена</small><b>'+(w.price?fmtPrice(w.price):'не указана')+'</b></div><div class="fact"><small>Приоритет</small><b>'+PRIO[w.prio][0]+'</b></div><div class="fact"><small>К дате</small><b>'+(w.date?fmtDate(w.date):'не задано')+'</b></div></div>'+
     '<div class="seg" role="group" aria-label="Статус" style="margin-bottom:10px">'+stat+'</div>'+
     (w.notes?'<div class="block"><small>Заметки</small><p>'+esc(w.notes)+'</p></div>':'')+
     (ev?'<div class="block"><small>Событие</small><p>'+esc(ev.title)+' · '+fmtDate(ev.date)+'</p></div>':'')+
@@ -307,8 +310,9 @@ function saveWish(id){
   var evId=$('#f-event').value,date=$('#f-date').value;
   if(evId&&!date){var ev=evOf(evId);if(ev)date=ev.date}
   var data={name:name,cats:cats,price:Number(String($('#f-price').value).replace(/\D/g,''))||0,date:date,prio:pb?pb.dataset.v:'mid',status:$('#f-status').value,eventId:evId,link:$('#f-link').value.trim(),notes:$('#f-notes').value.trim(),photo:tmpPhoto};
+  if(data.status==='bought'||data.status==='gifted')data.pinned=false;
   if(id){Object.assign(wishOf(id),data);toast('Сохранено')}
-  else{S.wishes.push(Object.assign({id:uid(),t:Date.now()},data));toast('Желание добавлено');if(ui.screen!=='home'&&ui.screen!=='archive')ui.screen='home'}
+  else{S.wishes.push(Object.assign({id:uid(),t:Date.now(),pinned:false},data));toast('Желание добавлено');if(ui.screen!=='home'&&ui.screen!=='archive')ui.screen='home'}
   touch();closeSheet();render();
 }
 function catSheet(id){
@@ -339,16 +343,22 @@ function pickEventSheet(w){
     return '<button class="row" data-a="set-event" data-id="'+e.id+'"><span class="grow"><b>'+esc(e.title)+'</b><small>'+fmtDate(e.date)+'</small></span>'+(w.eventId===e.id?svg('check'):'')+'</button>';
   }).join('')+'<button class="btn block" data-a="set-event" data-id="">Убрать из события</button>');
 }
+var pinnedList=function(){return S.wishes.filter(function(w){return w.pinned&&!isArch(w)})};
+function pinSheet(w){
+  openSheet('<h2>Закреплено три желания</h2>'+
+    '<p style="margin:0 0 12px;color:var(--muted)">Чтобы закрепить «'+esc(w.name)+'», открепите одно из этих.</p>'+
+    pinnedList().map(function(p){return '<button class="row" data-a="swap-pin" data-id="'+p.id+'"><span class="grow"><b>'+esc(p.name)+'</b><small>Открепить это</small></span>'+svg('pin')+'</button>'}).join('')+
+    '<div class="actions"><button class="btn wide" data-a="close">Не закреплять</button></div>');
+}
 function attachSheet(evId){
   var l=S.wishes.filter(function(w){return !isArch(w)&&w.eventId!==evId});
-  openSheet('<h2>Какое желание добавить?</h2>'+(l.length?l.map(function(w){return '<button class="row" data-a="attach" data-id="'+w.id+'" data-ev="'+evId+'"><span class="grow"><b>'+esc(w.name)+'</b><small>'+fmtPrice(w.price)+'</small></span>'+svg('plus')+'</button>'}).join(''):'<div class="empty">Все желания уже привязаны.</div>'));
+  openSheet('<h2>Какое желание добавить?</h2>'+(l.length?l.map(function(w){return '<button class="row" data-a="attach" data-id="'+w.id+'" data-ev="'+evId+'"><span class="grow"><b>'+esc(w.name)+'</b><small>'+(w.price?fmtPrice(w.price):'')+'</small></span>'+svg('plus')+'</button>'}).join(''):'<div class="empty">Все желания уже привязаны.</div>'));
 }
 function exportSheet(){
   var groups=S.cats.map(function(c){return {c:c,l:S.wishes.filter(function(w){return w.cats.indexOf(c.id)>-1&&!isArch(w)})}}).filter(function(g){return g.l.length});
-  var total=S.wishes.filter(function(w){return !isArch(w)}).reduce(function(a,w){return a+(w.price||0)},0);
   openSheet('<h2>Экспорт списка</h2>'+
-    '<div class="xp"><h3>Мой список желаний</h3><div class="sub">Wish&amp;Aim · '+fmtDate(iso(TODAY))+' · всего '+fmtPrice(total)+'</div>'+
-    groups.map(function(g){return '<h4 class="k-'+g.c.color+'" style="color:var(--kf)">'+esc(g.c.name)+'</h4><ul>'+g.l.map(function(w){return '<li><span>'+esc(w.name)+'</span><span>'+fmtPrice(w.price)+'</span></li>'}).join('')+'</ul>'}).join('')+'</div>'+
+    '<div class="xp"><h3>Мой список желаний</h3><div class="sub">Wish&amp;Aim · '+fmtDate(iso(TODAY))+'</div>'+
+    groups.map(function(g){return '<h4 class="k-'+g.c.color+'" style="color:var(--kf)">'+esc(g.c.name)+'</h4><ul>'+g.l.map(function(w){return '<li><span>'+esc(w.name)+'</span><span>'+(w.price?fmtPrice(w.price):'')+'</span></li>'}).join('')+'</ul>'}).join('')+'</div>'+
     '<p class="sub" style="color:var(--muted);font-size:12px;margin:0 0 12px">Список копируется текстом. Оформление картинкой или PDF добавим позже.</p>'+
     '<div class="actions"><button class="btn primary" data-a="copy-list">Скопировать текст</button>'+(navigator.share?'<button class="btn" data-a="share-list">Поделиться</button>':'<button class="btn" data-a="close">Закрыть</button>')+'</div>');
 }
@@ -387,7 +397,13 @@ document.addEventListener('click',function(ev){
     case 'open':ui.detail=id;ui.confirmDel=false;renderLayer();break;
     case 'close-detail':ui.detail=null;ui.confirmDel=false;render();break;
     case 'edit':if(w)wishSheet(w);break;
-    case 'status':if(w){w.status=v;touch();toast(v==='bought'?'Отмечено купленным':'Статус: '+STAT[v]);if(isArch(w)&&v!=='want'){ui.detail=null}render()}break;
+    case 'status':if(w){w.status=v;if(isArch(w))w.pinned=false;touch();toast(v==='bought'?'Отмечено купленным':'Статус: '+STAT[v]);if(isArch(w)&&v!=='want'){ui.detail=null}render()}break;
+    case 'pin':if(w&&!isArch(w)){
+      if(w.pinned){w.pinned=false;touch();render();toast('Откреплено')}
+      else if(pinnedList().length>=3){pinSheet(w)}
+      else{w.pinned=true;touch();render();toast('Закреплено')}
+    }break;
+    case 'swap-pin':{var old=wishOf(id);if(old)old.pinned=false;if(w)w.pinned=true;touch();closeSheet();render();toast('Закреплено')}break;
     case 'del':ui.confirmDel=true;renderLayer();break;
     case 'del-no':ui.confirmDel=false;renderLayer();break;
     case 'del-yes':if(w){S.wishes=S.wishes.filter(function(x){return x.id!==w.id});ui.detail=null;ui.confirmDel=false;touch();toast('Желание удалено');render()}break;
@@ -493,7 +509,7 @@ function readImport(file){
       d.cats.forEach(function(c){if(typeof c.id!=='string'||typeof c.name!=='string')throw 0;c.color=COLORS.indexOf(c.color)>-1?c.color:'lilac';c.icon=IC[c.icon]?c.icon:'tag'});
       d.wishes.forEach(function(w){
         if(typeof w.name!=='string'||!Array.isArray(w.cats))throw 0;
-        w.id=w.id||uid();w.t=Number(w.t)||0;w.price=Number(w.price)||0;w.prio=PRIO[w.prio]?w.prio:'mid';w.status=STAT[w.status]?w.status:'want';
+        w.id=w.id||uid();w.t=Number(w.t)||0;w.price=Number(w.price)||0;w.prio=PRIO[w.prio]?w.prio:'mid';w.status=STAT[w.status]?w.status:'want';w.pinned=!!w.pinned&&w.status!=='bought'&&w.status!=='gifted';
         w.notes=w.notes||'';w.link=w.link||'';w.date=w.date||'';w.eventId=w.eventId||'';w.photo=w.photo||'';
       });
       d.events.forEach(function(e){if(typeof e.id!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.date||''))throw 0;e.title=e.title||'Событие';e.type=e.type==='birthday'?'birthday':'holiday';e.remind=REM[e.remind]?e.remind:'none'});

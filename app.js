@@ -101,7 +101,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catc
 function touch(){save();applyTheme()}
 function applyTheme(){var t=S.settings.theme,r=document.documentElement;if(t==='light'||t==='dark')r.setAttribute('data-theme',t);else r.removeAttribute('data-theme')}
 
-var ui={screen:'home',cat:null,q:'',sort:'new',searchOpen:false,detail:null,calY:TODAY.getFullYear(),calM:TODAY.getMonth(),calSel:null,confirmDel:false,confirmReset:false,delLeft:0};
+var ui={view:S.settings.view==='target'?'target':'list',tgtSel:null,screen:'home',cat:null,q:'',sort:'new',searchOpen:false,detail:null,calY:TODAY.getFullYear(),calM:TODAY.getMonth(),calSel:null,confirmDel:false,confirmReset:false,delLeft:0};
 var catOf=function(id){return S.cats.filter(function(c){return c.id===id})[0]};
 var evOf=function(id){return S.events.filter(function(e){return e.id===id})[0]};
 var wishOf=function(id){return S.wishes.filter(function(w){return w.id===id})[0]};
@@ -176,14 +176,101 @@ function homeView(){
     S.cats.map(function(c){return '<button class="chip k-'+c.color+' '+(ui.cat===c.id?'on':'')+'" data-a="cat" data-id="'+c.id+'">'+esc(c.name)+'</button>'}).join('');
   var ups=S.events.filter(function(e){var d=daysLeft(e.date);return e.remind!=='none'&&d>=0&&d<=(e.remind==='day'?1:7)}).sort(function(a,b){return a.date<b.date?-1:1});
   var banner=(!arch&&!ui.q)?ups.map(function(u){return '<button class="upnext" data-a="goto" data-id="calendar">'+svg('cal')+'<span>'+esc(u.title)+'</span><small>'+leftText(daysLeft(u.date))+'</small></button>'}).join(''):'';
-  var search=ui.searchOpen?'<div class="searchrow"><input id="q" type="search" placeholder="Поиск по желаниям" value="'+esc(ui.q)+'" aria-label="Поиск">'+
+  var tgt=!arch&&ui.view==='target';
+  var search=(ui.searchOpen&&!tgt)?'<div class="searchrow"><input id="q" type="search" placeholder="Поиск по желаниям" value="'+esc(ui.q)+'" aria-label="Поиск">'+
     '<select id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="prio">По приоритету</option><option value="priceAsc">Дешевле</option><option value="priceDesc">Дороже</option><option value="name">По алфавиту</option></select></div>':'';
   return '<header class="top"><button class="ib" data-a="drawer" aria-label="Меню">'+svg('menu')+'</button>'+
     '<h1>'+(arch?'Исполнено':'Wish<span>&amp;</span>Aim')+'</h1>'+
-    '<button class="ib'+(ui.q?' dot':'')+'" data-a="search" aria-label="Поиск и фильтры">'+svg(ui.searchOpen?'close':'search')+'</button></header>'+
+    (tgt?'<span class="ib"></span>':'<button class="ib'+(ui.q?' dot':'')+'" data-a="search" aria-label="Поиск и фильтры">'+svg(ui.searchOpen?'close':'search')+'</button>')+'</header>'+(arch?'':viewRow())+
     search+'<div class="tags" role="group" aria-label="Категории">'+tags+'</div>'+
-    '<div class="scroll">'+banner+'<div class="sum" id="sum">'+sumHtml(arch)+'</div><div id="list">'+listHtml(arch)+'</div></div>';
+    '<div class="scroll">'+(tgt?targetView():banner+'<div class="sum" id="sum">'+sumHtml(arch)+'</div><div id="list">'+listHtml(arch)+'</div>')+'</div>';
 }
+/* мишень: взгляд на список, чем сильнее хочется, тем ближе к центру */
+var RINGS=[{k:'high',name:'Высокий',a:0,b:22},{k:'mid',name:'Средний',a:22,b:37},{k:'low',name:'Низкий',a:37,b:50}];
+function viewRow(){
+  return '<div class="viewrow"><div class="seg" role="group" aria-label="Вид главного экрана">'+
+    ['list','target'].map(function(k){return '<button type="button" class="'+(ui.view===k?'on':'')+'" data-a="view" data-v="'+k+'" aria-pressed="'+(ui.view===k)+'">'+(k==='list'?'Список':'Мишень')+'</button>'}).join('')+'</div></div>';
+}
+function ringTracks(a,b,d){
+  var pad=.7,step=d*1.12,tr=[],r=b-d/2-pad;
+  while(r>=(a>0?a+d/2:d*.55)-1e-9){tr.push({r:r,cap:Math.max(1,Math.floor(2*Math.PI*r/step))});r-=step}
+  if(!tr.length){var m=(a+b)/2;tr.push({r:m,cap:Math.max(1,Math.floor(2*Math.PI*m/step))})}
+  if(a===0&&tr[tr.length-1].r>=step-1e-9)tr.push({r:0,cap:1,center:true});
+  return tr;
+}
+/* размеры и координаты в процентах от стороны мишени; центр (50,50) */
+function placeRing(n,a,b){
+  if(!n)return {d:0,pts:[]};
+  var d=11,tr;
+  for(;;){
+    tr=ringTracks(a,b,d);
+    var cap=tr.reduce(function(s,t){return s+t.cap},0);
+    if(cap>=n||d-.2<3.4)break;
+    d-=.2;
+  }
+  var normal=tr.filter(function(t){return !t.center}),cn=tr.filter(function(t){return t.center})[0];
+  var capN=normal.reduce(function(s,t){return s+t.cap},0),use=normal;
+  if(cn&&n===1)use=[cn];else if(cn&&n>capN)use=normal.concat([cn]);
+  var C=use.reduce(function(s,t){return s+t.cap},0);
+  var cnt=use.map(function(t){return Math.min(t.cap,Math.floor(n*t.cap/C))});
+  var left=n-cnt.reduce(function(s,x){return s+x},0);
+  while(left>0){
+    var bi=-1,bf=-1;
+    use.forEach(function(t,i){var fr=n*t.cap/C-cnt[i];if(cnt[i]<t.cap&&fr>bf){bf=fr;bi=i}});
+    if(bi<0){bi=0}
+    cnt[bi]++;left--;
+  }
+  var pts=[];
+  use.forEach(function(t,i){
+    var c=cnt[i];
+    for(var k=0;k<c;k++){
+      if(t.center){pts.push({x:50,y:50});continue}
+      var ang=(-90+(i%2)*(90/c)+(k+.5)*360/c)*Math.PI/180;
+      pts.push({x:50+t.r*Math.cos(ang),y:50+t.r*Math.sin(ang)});
+    }
+  });
+  return {d:d,pts:pts};
+}
+function targetList(){
+  var l=S.wishes.filter(function(w){return !isArch(w)});
+  if(ui.cat)l=l.filter(function(w){return w.cats.indexOf(ui.cat)>-1});
+  return l;
+}
+function dotHtml(w,p,d){
+  var c=catOf(w.cats[0])||S.cats[0]||{color:'lilac',icon:'tag'},sel=ui.tgtSel===w.id;
+  return '<button type="button" class="dot k-'+c.color+(sel?' sel':'')+(d<4.8?' tiny':'')+'" style="left:'+p.x.toFixed(2)+'%;top:'+p.y.toFixed(2)+'%;width:'+d.toFixed(2)+'%" data-a="tgt" data-id="'+w.id+'" aria-label="'+esc(w.name)+(w.pinned?', закреплено':'')+'" aria-pressed="'+sel+'">'+svg(c.icon)+(w.pinned?'<span class="pb">'+svg('pin')+'</span>':'')+'</button>';
+}
+function targetBody(){
+  var l=targetList();
+  if(ui.tgtSel&&!l.some(function(w){return w.id===ui.tgtSel}))ui.tgtSel=null;
+  var out='<i class="ring r3"></i><i class="ring r2"></i><i class="ring r1"></i>',labels='',dots='';
+  RINGS.forEach(function(R){
+    var g=l.filter(function(w){return (PRIO[w.prio]?w.prio:'mid')===R.k}).sort(function(x,y){return (y.pinned?1:0)-(x.pinned?1:0)||y.t-x.t});
+    var pl=placeRing(g.length,R.a,R.b);
+    if(!g.length)labels+='<span class="rl empty" style="top:'+(R.a?50-(R.a+R.b)/2:50)+'%">'+R.name+(R.a?' · пока пусто':'<br>ждёт первое желание')+'</span>';
+    g.forEach(function(w,i){dots+=dotHtml(w,pl.pts[i],pl.d)});
+  });
+  return out+labels+dots;
+}
+function targetCap(){
+  var w=ui.tgtSel&&wishOf(ui.tgtSel);
+  if(w){
+    var c=catOf(w.cats[0]);
+    return '<button type="button" class="capcard k-'+(c?c.color:'lilac')+'" data-a="open" data-id="'+w.id+'"><span class="wcats"><i>'+esc(c?c.name:'')+'</i></span><b>'+esc(w.name)+'</b><small>'+(PRIO[w.prio]||PRIO.mid)[0]+(w.pinned?' · закреплено':'')+' · нажмите ещё раз, чтобы открыть</small></button>';
+  }
+  if(!targetList().length)return '<span>Здесь пока пусто. Нажмите плюс внизу и добавьте желание.</span>';
+  return '<span>Чем сильнее хочется, тем ближе к центру: в середине высокий приоритет, снаружи низкий. Нажмите на кружок, чтобы увидеть название.</span>';
+}
+function targetView(){
+  var body=targetBody();
+  return '<div class="tgt" id="tgt" data-a="tgt-clear" role="group" aria-label="Мишень желаний">'+body+'</div><div class="tgtcap" id="tgtcap" aria-live="polite">'+targetCap()+'</div>';
+}
+function refreshTarget(){
+  var t=$('#tgt');if(!t)return;
+  t.innerHTML=targetBody();$('#tgtcap').innerHTML=targetCap();
+  var b=$('.dot.sel');if(b&&b.focus)b.focus();
+}
+
 function catsView(){
   var rows=S.cats.map(function(c){
     var n=S.wishes.filter(function(w){return w.cats.indexOf(c.id)>-1&&!isArch(w)}).length;
@@ -703,7 +790,7 @@ function confetti(){
 var delTimer=null;
 function stopDel(){clearInterval(delTimer);delTimer=null;ui.delLeft=0}
 function startDel(){
-  stopDel();ui.delLeft=5;
+  stopDel();ui.delLeft=3;
   delTimer=setInterval(function(){
     ui.delLeft--;
     var b=$('#layer [data-a=del-yes]');
@@ -753,6 +840,9 @@ document.addEventListener('click',function(ev){
       else{w.pinned=true;touch();render();toast('Закреплено')}
     }break;
     case 'swap-pin':{var old=wishOf(id);if(old)old.pinned=false;if(w)w.pinned=true;touch();closeSheet();render();toast('Закреплено')}break;
+    case 'view':if(ui.view!==v){ui.view=v;ui.tgtSel=null;S.settings.view=v;save();render()}break;
+    case 'tgt':if(ui.tgtSel===id){ui.detail=id;ui.confirmDel=false;renderLayer()}else{ui.tgtSel=id;refreshTarget()}break;
+    case 'tgt-clear':if(ui.tgtSel){ui.tgtSel=null;refreshTarget()}break;
     case 'del':ui.confirmDel=true;if(w&&isArch(w))startDel();renderLayer();break;
     case 'del-no':stopDel();ui.confirmDel=false;renderLayer();break;
     case 'del-yes':if(w&&!(ui.delLeft>0)){stopDel();S.wishes=S.wishes.filter(function(x){return x.id!==w.id});ui.detail=null;ui.confirmDel=false;touch();toast('Желание удалено');render()}break;

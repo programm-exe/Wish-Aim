@@ -1,5 +1,5 @@
 /* Кэш для работы без интернета. При обновлении сайта меняйте номер версии ниже. */
-var CACHE = 'wishaim-v4';
+var CACHE = 'wishaim-v6';
 var SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 

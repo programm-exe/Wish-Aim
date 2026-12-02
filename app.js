@@ -38,7 +38,8 @@ var IC={
  tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="9" cy="9" r="1.3"/>',
  cloud:'<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5 4.8 4.8 0 0 1 17 18z"/>',
  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
- pin:'<path d="M9 4h6l-1 5.5 3 3H7l3-3z"/><path d="M12 12.5V20"/>'
+ pin:'<path d="M9 4h6l-1 5.5 3 3H7l3-3z"/><path d="M12 12.5V20"/>',
+ share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/>'
 };
 var PICK_ICONS=['list','gift','cake','tree','heart','star','plane','laptop','shirt','book','cup','tag'];
 var COLORS=['pink','peach','butter','mint','sky','lilac'];
@@ -262,7 +263,8 @@ function detailView(w){
       (w.doneNote?'<div class="block"><small>Подпись</small><p>'+esc(w.doneNote)+'</p></div>':'')+
       (w.notes?'<div class="block"><small>Заметки</small><p>'+esc(w.notes)+'</p></div>':'')+
       '<div class="actions">'+
-        '<button class="btn wide" data-a="status" data-v="want">Вернуть в список</button>'+
+        '<button class="btn primary" data-a="share">'+svg('share')+' Поделиться</button>'+
+        '<button class="btn" data-a="status" data-v="want">Вернуть в список</button>'+
         '<button class="btn wide" data-a="fulfill">'+svg('edit')+' Изменить подпись, дату и фото</button>'+
         delBtns(w)+
       '</div>';
@@ -403,6 +405,245 @@ function drawer(){
     '<button data-a="goto" data-id="profile">'+svg('user')+' Профиль и настройки</button></nav></div>';
 }
 
+/* карточка для сторис и поста: рисуется в браузере, на сервер ничего не уходит */
+var CARD_FMT={story:{w:1080,h:1920,name:'Сторис'},post:{w:1080,h:1350,name:'Пост 4:5'},square:{w:1080,h:1080,name:'Квадрат 1:1'}};
+var CARD_STYLES={pastel:'Пастель',polaroid:'Полароид',photo:'Фото',text:'Текст'};
+var CARD_PAL={pink:['#FBE1EA','#B03A68'],peach:['#FDE4D3','#B5551F'],butter:['#FAF0C8','#8A6A0A'],mint:['#D9F2E4','#2B7A52'],sky:['#D8EAFB','#2A6AA8'],lilac:['#E6E0FA','#5B49B8']};
+var CF='Onest, "Segoe UI", system-ui, sans-serif',CD='Unbounded, Onest, system-ui, sans-serif',CARD_DARK='#25232F',CARD_ACC='#6E7BE8';
+var cardState={id:null,fmt:'story',style:'pastel',blob:null,seq:0};
+function cardLayout(f){
+  return f==='story'?{P:84,title:88,tl:3,date:40,note:48,nl:3,photoH:1000,gap:64,pol:780,polW:860,polT:52,polD:32,txt:112,txl:5}
+    :f==='post'?{P:72,title:76,tl:2,date:36,note:42,nl:2,photoH:680,gap:48,pol:560,polW:640,polT:44,polD:28,txt:100,txl:4}
+    :{P:64,title:62,tl:2,date:32,note:36,nl:2,photoH:470,gap:38,pol:440,polW:520,polT:38,polD:26,txt:84,txl:3};
+}
+function hexMix(a,b,t){
+  function p(h){return [1,3,5].map(function(i){return parseInt(h.substr(i,2),16)})}
+  var x=p(a),y=p(b);
+  return 'rgb('+x.map(function(v,i){return Math.round(v+(y[i]-v)*t)}).join(',')+')';
+}
+function longDate(s){var d=parse(s);return d.getDate()+' '+MONG[d.getMonth()]+' '+d.getFullYear()}
+function rrPath(c,x,y,w,h,r){r=Math.min(r,w/2,h/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function drawCover(c,im,x,y,w,h,r){
+  c.save();rrPath(c,x,y,w,h,r||0);c.clip();
+  var k=Math.max(w/im.width,h/im.height),iw=im.width*k,ih=im.height*k;
+  c.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih);c.restore();
+}
+function loadImg(src,cb){
+  return new Promise(function(res){
+    if(!src){res(null);return}
+    var im=new Image();im.onload=function(){res(im)};im.onerror=function(){res(null)};im.src=src;
+  });
+}
+function iconImg(name,color,sw){
+  return loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 24 24" fill="none" stroke="'+color+'" stroke-width="'+(sw||1.5)+'" stroke-linecap="round" stroke-linejoin="round">'+(IC[name]||IC.tag)+'</svg>'));
+}
+function wrapLines(c,text,maxW,maxLines){
+  var words=String(text).replace(/\s+/g,' ').trim().split(' '),out=[],cur='';
+  words.forEach(function(wd){
+    while(wd&&c.measureText(wd).width>maxW){
+      var k=wd.length;while(k>1&&c.measureText(wd.slice(0,k)).width>maxW)k--;
+      if(cur){out.push(cur);cur=''}
+      out.push(wd.slice(0,k));wd=wd.slice(k);
+    }
+    if(!wd)return;
+    var t=cur?cur+' '+wd:wd;
+    if(c.measureText(t).width<=maxW)cur=t;else{out.push(cur);cur=wd}
+  });
+  if(cur)out.push(cur);
+  var cut=out.length>maxLines;
+  if(cut){
+    out=out.slice(0,maxLines);var l=out[maxLines-1];
+    while(l.length>1&&c.measureText(l+'…').width>maxW)l=l.slice(0,-1);
+    out[maxLines-1]=l.replace(/\s+$/,'')+'…';
+  }
+  return {lines:out,cut:cut};
+}
+/* подбирает размер шрифта, чтобы текст влез в заданное число строк */
+function fitText(c,text,weight,size,minSize,maxW,maxLines,family){
+  var s=size,r;
+  for(;;){
+    c.font=weight+' '+s+'px '+family;
+    r=wrapLines(c,text,maxW,maxLines);
+    if(!r.cut||s<=minSize)break;
+    s-=4;
+  }
+  return {size:s,lines:r.lines,lh:Math.round(s*1.16)};
+}
+function drawLines(c,t,x,y,align){
+  c.textAlign=align||'left';c.font=t.font;
+  t.lines.forEach(function(l,i){c.fillText(l,x,y+i*t.lh)});
+}
+function drawLogo(c,x,y,size,color,accent,align){
+  c.font='500 '+size+'px '+CD;c.textAlign='left';
+  var a=c.measureText('Wish').width,b=c.measureText('&').width,d=c.measureText('Aim').width,tot=a+b+d;
+  var sx=align==='center'?x-tot/2:align==='right'?x-tot:x;
+  c.fillStyle=color;c.fillText('Wish',sx,y);
+  c.fillStyle=accent;c.fillText('&',sx+a,y);
+  c.fillStyle=color;c.fillText('Aim',sx+a+b,y);
+}
+function cardBg(c,W,H,bg,deep){
+  var g=c.createLinearGradient(0,0,W*.35,H);
+  g.addColorStop(0,hexMix(bg,'#FFFFFF',.6));g.addColorStop(1,deep?hexMix(bg,'#000000',.06):bg);
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+}
+function cardBlobs(c,W,H,col){
+  c.save();c.globalAlpha=.4;c.fillStyle=col;
+  c.beginPath();c.arc(W*.95,H*.05,W*.32,0,7);c.fill();
+  c.beginPath();c.arc(W*.02,H*.97,W*.28,0,7);c.fill();
+  c.restore();
+}
+function makeCard(w,fmt,style){
+  var F=CARD_FMT[fmt],L=cardLayout(fmt),W=F.w,H=F.h;
+  var cat=catOf(w.cats[0])||S.cats[0]||{color:'lilac',icon:'tag'},pal=CARD_PAL[cat.color]||CARD_PAL.lilac,bg=pal[0],ink=pal[1];
+  var dstr=(w.status==='gifted'?'Подарили':'Исполнилось')+' · '+longDate(w.doneDate||iso(TODAY));
+  var note=(w.doneNote||'').trim(),title=w.name||'',pic=w.donePhoto||w.photo||'';
+  var sample=title+note+dstr+'Wish&Aim ЁёЙй 0123456789';
+  var fonts=(document.fonts&&document.fonts.load)?Promise.race([
+    Promise.all(['400 40px Onest','500 40px Onest','600 40px Onest','500 40px Unbounded'].map(function(s){return document.fonts.load(s,sample)})),
+    new Promise(function(r){setTimeout(r,2500)})]).catch(function(){}):Promise.resolve();
+  return Promise.all([fonts,loadImg(pic),iconImg(cat.icon,ink,1.5)]).then(function(r){
+    var photo=r[1],icon=r[2],cv=document.createElement('canvas');
+    cv.width=W;cv.height=H;
+    var c=cv.getContext('2d');c.textBaseline='alphabetic';
+    var P=L.P,bw=W-2*P;
+    var noteMix=hexMix(ink,CARD_DARK,.45);
+    function textBlock(x,yTop,maxW,align,cTitle,cDate,cNote,titleSize,titleLines){
+      var y=yTop;
+      c.font='500 '+L.date+'px '+CF;c.fillStyle=cDate;c.textAlign=align;
+      y+=L.date;c.fillText(dstr,x,y);y+=26;
+      var t=fitText(c,title,'600',titleSize||L.title,44,maxW,titleLines||L.tl,CF);t.font='600 '+t.size+'px '+CF;
+      c.fillStyle=cTitle;y+=t.size*.86;drawLines(c,t,x,y,align);y+=(t.lines.length-1)*t.lh+t.size*.3;
+      if(note){
+        var n=fitText(c,note,'400',L.note,30,maxW,L.nl,CF);n.font='400 '+n.size+'px '+CF;
+        c.fillStyle=cNote;y+=26+n.size*.86;drawLines(c,n,x,y,align);y+=(n.lines.length-1)*n.lh+n.size*.3;
+      }
+      return y;
+    }
+    function placeholder(x,y,w2,h2,r2,col){
+      c.fillStyle=col;rrPath(c,x,y,w2,h2,r2);c.fill();
+      if(icon){var s=Math.min(w2,h2)*.5;c.drawImage(icon,x+(w2-s)/2,y+(h2-s)/2,s,s)}
+    }
+    if(style==='pastel'){
+      cardBg(c,W,H,bg,false);cardBlobs(c,W,H,'#FFFFFF');
+      var py=P+(fmt==='story'?30:0);
+      if(photo){
+        c.save();c.shadowColor='rgba(40,30,90,.18)';c.shadowBlur=40;c.shadowOffsetY=16;c.fillStyle='#fff';rrPath(c,P,py,bw,L.photoH,56);c.fill();c.restore();
+        drawCover(c,photo,P,py,bw,L.photoH,56);
+      }else placeholder(P,py,bw,L.photoH,56,hexMix(bg,'#FFFFFF',.55));
+      textBlock(P,py+L.photoH+L.gap,bw,'left',CARD_DARK,ink,noteMix);
+      drawLogo(c,P,H-P,34,ink,CARD_ACC,'left');
+    }else if(style==='polaroid'){
+      cardBg(c,W,H,bg,true);cardBlobs(c,W,H,'#FFFFFF');
+      var pad=40,s=L.pol,cw=L.polW;
+      c.font='600 '+L.polT+'px '+CF;
+      var tt=fitText(c,title,'600',L.polT,30,cw-2*pad,2,CF);
+      var capH=30+tt.size*.9+(tt.lines.length-1)*tt.lh+14+L.polD*1.2+pad;
+      var chH=pad+s+capH,nT=null;
+      if(note){nT=fitText(c,note,'400',L.note,30,bw,L.nl,CF)}
+      var total=chH+(nT?56+nT.size*.9+(nT.lines.length-1)*nT.lh:0);
+      var availTop=P+10,availBot=H-P-70,y0=availTop+Math.max(0,(availBot-availTop-total)/2);
+      c.save();c.translate(W/2,y0+chH/2);c.rotate(-.035);
+      c.shadowColor='rgba(40,30,90,.25)';c.shadowBlur=50;c.shadowOffsetY=22;c.fillStyle='#FFFFFF';rrPath(c,-cw/2,-chH/2,cw,chH,22);c.fill();
+      c.shadowColor='transparent';c.shadowBlur=0;c.shadowOffsetY=0;
+      if(photo)drawCover(c,photo,-cw/2+pad,-chH/2+pad,s,s,10);else placeholder(-cw/2+pad,-chH/2+pad,s,s,10,hexMix(bg,'#FFFFFF',.3));
+      var ty=-chH/2+pad+s+30+tt.size*.86;
+      c.fillStyle=CARD_DARK;tt.font='600 '+tt.size+'px '+CF;drawLines(c,tt,0,ty,'center');
+      ty+=(tt.lines.length-1)*tt.lh+14+L.polD;
+      c.font='500 '+L.polD+'px '+CF;c.fillStyle='#85829A';c.textAlign='center';c.fillText(dstr,0,ty);
+      c.restore();
+      if(nT){nT.font='400 '+nT.size+'px '+CF;c.fillStyle=noteMix;drawLines(c,nT,W/2,y0+chH+56+nT.size*.86,'center')}
+      drawLogo(c,W/2,H-P,34,ink,CARD_ACC,'center');
+    }else if(style==='photo'){
+      var white=!!photo;
+      if(photo){
+        drawCover(c,photo,0,0,W,H,0);
+        var g=c.createLinearGradient(0,H*.42,0,H);g.addColorStop(0,'rgba(20,18,30,0)');g.addColorStop(1,'rgba(20,18,30,.86)');c.fillStyle=g;c.fillRect(0,0,W,H);
+        var g2=c.createLinearGradient(0,0,0,300);g2.addColorStop(0,'rgba(20,18,30,.45)');g2.addColorStop(1,'rgba(20,18,30,0)');c.fillStyle=g2;c.fillRect(0,0,W,300);
+      }else{
+        cardBg(c,W,H,bg,true);cardBlobs(c,W,H,'#FFFFFF');
+        if(icon){var big=W*.95;c.save();c.globalAlpha=.22;c.drawImage(icon,(W-big)/2,H*.08,big,big);c.restore()}
+      }
+      /* считаем высоту нижнего блока, чтобы прижать его к низу */
+      c.font='600 '+(L.title+8)+'px '+CF;
+      var t2=fitText(c,title,'600',L.title+8,48,bw,L.tl,CF),n2=null;
+      if(note)n2=fitText(c,note,'400',L.note,30,bw,L.nl,CF);
+      var hTot=L.date+26+t2.size*.86+(t2.lines.length-1)*t2.lh+t2.size*.3+(n2?26+n2.size*.86+(n2.lines.length-1)*n2.lh+n2.size*.3:0);
+      var yTop=H-P-hTot-(fmt==='story'?40:10);
+      c.font='500 '+L.date+'px '+CF;c.textAlign='left';c.fillStyle=white?'rgba(255,255,255,.85)':ink;
+      var yy=yTop+L.date;c.fillText(dstr,P,yy);yy+=26+t2.size*.86;
+      t2.font='600 '+t2.size+'px '+CF;c.fillStyle=white?'#FFFFFF':CARD_DARK;drawLines(c,t2,P,yy,'left');
+      yy+=(t2.lines.length-1)*t2.lh+t2.size*.3;
+      if(n2){n2.font='400 '+n2.size+'px '+CF;c.fillStyle=white?'rgba(255,255,255,.92)':noteMix;yy+=26+n2.size*.86;drawLines(c,n2,P,yy,'left')}
+      drawLogo(c,P,P+34,34,white?'#FFFFFF':ink,white?'#C9CFFF':CARD_ACC,'left');
+    }else{
+      cardBg(c,W,H,bg,true);cardBlobs(c,W,H,'#FFFFFF');
+      if(icon){var bg2=W*1.05;c.save();c.globalAlpha=.16;c.drawImage(icon,W-bg2*.78,H-bg2*.9,bg2,bg2);c.restore()}
+      c.font='500 '+L.date+'px '+CF;var dw=c.measureText(dstr).width+56;
+      c.fillStyle=hexMix(bg,ink,.16);rrPath(c,P,P+20,dw,L.date+34,(L.date+34)/2);c.fill();
+      c.fillStyle=ink;c.textAlign='left';c.fillText(dstr,P+28,P+20+L.date+8);
+      var tx=fitText(c,title,'600',L.txt,56,bw,L.txl,CF);tx.font='600 '+tx.size+'px '+CF;
+      var nx=note?fitText(c,note,'400',L.note+4,32,bw,L.nl+1,CF):null;
+      var hh=tx.size*.86+(tx.lines.length-1)*tx.lh+50+(nx?40+nx.size*.86+(nx.lines.length-1)*nx.lh:0);
+      var top=P+20+L.date+34+40,bot=H-P-90,ys=top+Math.max(0,(bot-top-hh)/2);
+      c.fillStyle=CARD_DARK;var y3=ys+tx.size*.86;drawLines(c,tx,P,y3,'left');y3+=(tx.lines.length-1)*tx.lh+34;
+      c.fillStyle=ink;rrPath(c,P,y3,110,10,5);c.fill();
+      if(nx){nx.font='400 '+nx.size+'px '+CF;c.fillStyle=noteMix;y3+=40+nx.size*.86;drawLines(c,nx,P,y3,'left')}
+      drawLogo(c,P,H-P,34,ink,CARD_ACC,'left');
+    }
+    return cv;
+  });
+}
+function cardSheetHtml(){
+  function seg(id,act,map,cur){
+    return '<div class="seg" id="'+id+'">'+Object.keys(map).map(function(k){var n=typeof map[k]==='string'?map[k]:map[k].name;return '<button type="button" class="'+(cur===k?'on':'')+'" data-a="'+act+'" data-v="'+k+'">'+n+'</button>'}).join('')+'</div>';
+  }
+  return '<h2>Карточка для сторис и поста</h2>'+
+    '<div class="cardprev"><canvas id="sc-cv" width="1080" height="1920" aria-label="Предпросмотр карточки"></canvas></div>'+
+    '<div class="f"><span>Формат</span>'+seg('sc-fmt','sc-fmt',CARD_FMT,cardState.fmt)+'</div>'+
+    '<div class="f"><span>Стиль</span>'+seg('sc-style','sc-style',CARD_STYLES,cardState.style)+'</div>'+
+    '<div class="actions"><button class="btn" data-a="sc-save">Скачать PNG</button><button class="btn primary" data-a="sc-share">'+svg('share')+' Поделиться</button></div>'+
+    '<p class="cardhint">Картинка рисуется на вашем устройстве. Выложить её в Instagram нужно самим: приложение отдаёт файл.</p>';
+}
+function openCard(w){
+  var st=S.settings||{};
+  cardState={id:w.id,fmt:CARD_FMT[st.cardFmt]?st.cardFmt:'story',style:CARD_STYLES[st.cardStyle]?st.cardStyle:'pastel',blob:null,seq:0};
+  openSheet(cardSheetHtml());drawCard();
+}
+function drawCard(){
+  var w=wishOf(cardState.id);if(!w)return;
+  var seq=++cardState.seq;cardState.blob=null;
+  var pv=$('#sc-cv');if(pv)pv.classList.add('busy');
+  makeCard(w,cardState.fmt,cardState.style).then(function(cv){
+    if(seq!==cardState.seq)return;
+    var p=$('#sc-cv');if(!p)return;
+    p.width=cv.width;p.height=cv.height;p.getContext('2d').drawImage(cv,0,0);p.classList.remove('busy');
+    if(cv.toBlob)cv.toBlob(function(b){if(seq===cardState.seq)cardState.blob=b},'image/png');
+  }).catch(function(){toast('Не удалось нарисовать карточку')});
+}
+function cardFile(){
+  if(!cardState.blob)return null;
+  var w=wishOf(cardState.id),name='wish-aim-'+((w&&w.doneDate)||iso(TODAY))+'-'+cardState.fmt+'.png';
+  try{return new File([cardState.blob],name,{type:'image/png'})}catch(e){cardState.blob.name=name;return cardState.blob}
+}
+function downloadCard(f){
+  var u=URL.createObjectURL(f),a=document.createElement('a');
+  a.href=u;a.download=f.name||'wish-aim.png';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u)},4000);toast('Картинка сохранена');
+}
+function shareCard(){
+  var f=cardFile(),w=wishOf(cardState.id);
+  if(!f){toast('Картинка ещё рисуется, секунду');return}
+  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){
+    navigator.share({files:[f],title:w?w.name:'Wish&Aim'}).catch(function(e){if(!e||e.name!=='AbortError')downloadCard(f)});
+  }else downloadCard(f);
+}
+function cardPick(kind,v,t){
+  if(kind==='fmt'){if(!CARD_FMT[v])return;cardState.fmt=v;S.settings.cardFmt=v}
+  else{if(!CARD_STYLES[v])return;cardState.style=v;S.settings.cardStyle=v}
+  $$('.seg button',t.parentNode).forEach(function(b){b.classList.toggle('on',b===t)});
+  save();drawCard();
+}
+
 /* fulfilled wishes */
 var tmpDonePhoto='';
 function doneSheet(w){
@@ -498,6 +739,11 @@ document.addEventListener('click',function(ev){
     case 'open':stopDel();ui.detail=id;ui.confirmDel=false;renderLayer();break;
     case 'close-detail':stopDel();ui.detail=null;ui.confirmDel=false;render();break;
     case 'edit':if(w)wishSheet(w);break;
+    case 'share':if(w)openCard(w);break;
+    case 'sc-fmt':cardPick('fmt',v,t);break;
+    case 'sc-style':cardPick('style',v,t);break;
+    case 'sc-share':shareCard();break;
+    case 'sc-save':var cf=cardFile();if(cf)downloadCard(cf);else toast('Картинка ещё рисуется, секунду');break;
     case 'fulfill':if(w)doneSheet(w);break;
     case 'done-save':saveDone(id);break;
     case 'status':if(w){var was=isArch(w);w.status=v;if(isArch(w))w.pinned=false;touch();toast(was&&v==='want'?'Желание вернулось в список':'Статус: '+STAT[v]);if(was&&v==='want'){stopDel();ui.confirmDel=false;ui.detail=null}render()}break;

@@ -59,7 +59,7 @@ var addDays=function(n){var d=new Date(TODAY);d.setDate(d.getDate()+n);return is
 var nextAnnual=function(m,day){var y=TODAY.getFullYear();var d=new Date(y,m,day);if(d<TODAY)d=new Date(y+1,m,day);return iso(d)};
 
 var PRIO={low:['Низкий',1],mid:['Средний',2],high:['Высокий',3]};
-var STAT={want:'Хочу',reserved:'Зарезервировано',bought:'Куплено',gifted:'Подарено'};
+var STAT={want:'Хочу',reserved:'Зарезервировано',bought:'Исполнено',gifted:'Подарили'};
 var REM={none:'Без напоминания',day:'За день',week:'За неделю'};
 
 /* data */
@@ -100,7 +100,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catc
 function touch(){save();applyTheme()}
 function applyTheme(){var t=S.settings.theme,r=document.documentElement;if(t==='light'||t==='dark')r.setAttribute('data-theme',t);else r.removeAttribute('data-theme')}
 
-var ui={screen:'home',cat:null,q:'',sort:'new',searchOpen:false,detail:null,calY:TODAY.getFullYear(),calM:TODAY.getMonth(),calSel:null,confirmDel:false,confirmReset:false};
+var ui={screen:'home',cat:null,q:'',sort:'new',searchOpen:false,detail:null,calY:TODAY.getFullYear(),calM:TODAY.getMonth(),calSel:null,confirmDel:false,confirmReset:false,delLeft:0};
 var catOf=function(id){return S.cats.filter(function(c){return c.id===id})[0]};
 var evOf=function(id){return S.events.filter(function(e){return e.id===id})[0]};
 var wishOf=function(id){return S.wishes.filter(function(w){return w.id===id})[0]};
@@ -118,6 +118,7 @@ function visible(arch){
   var pr={high:3,mid:2,low:1};
   var s=ui.sort;
   l=l.slice().sort(function(a,b){
+    if(arch){var da=a.doneDate||'',db=b.doneDate||'';if(da!==db)return da<db?1:-1;return b.t-a.t}
     var pa=a.pinned?1:0,pb=b.pinned?1:0;
     if(pa!==pb)return pb-pa;
     if(s==='prio')return pr[b.prio]-pr[a.prio]||b.t-a.t;
@@ -141,16 +142,28 @@ function wishCard(w){
     '</span></span>'+
     (w.photo?'<img class="wthumb" alt="" src="'+w.photo+'">':'')+'</button>';
 }
+function doneCard(w){
+  var c=catOf(w.cats[0])||S.cats[0];
+  var pic=w.donePhoto||w.photo;
+  return '<button class="polaroid k-'+c.color+'" data-a="open" data-id="'+w.id+'">'+
+    '<span class="pic">'+(pic?'<img alt="" src="'+pic+'">':svg(c.icon))+'</span>'+
+    '<span class="pname">'+esc(w.name)+'</span>'+
+    '<span class="pdate">'+(w.doneDate?fmtDate(w.doneDate):(w.status==='gifted'?'Подарили':'Исполнено'))+'</span></button>';
+}
 function listHtml(arch){
   var l=visible(arch);
   if(!l.length){
-    return '<div class="empty"><b>'+(ui.q?'Ничего не найдено':(arch?'Архив пуст':'Здесь пока пусто'))+'</b>'+
-      (ui.q?'Попробуйте другое слово.':(arch?'Сюда попадают купленные и подаренные желания.':'Нажмите плюс внизу и добавьте первое желание.'))+'</div>';
+    return '<div class="empty"><b>'+(ui.q?'Ничего не найдено':(arch?'Здесь будут исполненные желания':'Здесь пока пусто'))+'</b>'+
+      (ui.q?'Попробуйте другое слово.':(arch?'Когда желание сбудется, нажмите в нём «Исполнилось».':'Нажмите плюс внизу и добавьте первое желание.'))+'</div>';
   }
-  return l.map(wishCard).join('');
+  return arch?'<div class="done-grid">'+l.map(doneCard).join('')+'</div>':l.map(wishCard).join('');
 }
 function sumHtml(arch){
   var l=visible(arch);
+  if(arch){
+    var y=String(TODAY.getFullYear()),n=S.wishes.filter(function(w){return isArch(w)&&(w.doneDate||'').slice(0,4)===y}).length;
+    return '<span>Исполнено: '+l.length+'</span>'+(n?'<span>В этом году сбылось: '+n+'</span>':'');
+  }
   return '<span>'+l.length+' '+plural(l.length,['желание','желания','желаний'])+'</span>';
 }
 function plural(n,f){var a=Math.abs(n)%100,b=a%10;if(a>10&&a<20)return f[2];if(b>1&&b<5)return f[1];if(b===1)return f[0];return f[2]}
@@ -165,7 +178,7 @@ function homeView(){
   var search=ui.searchOpen?'<div class="searchrow"><input id="q" type="search" placeholder="Поиск по желаниям" value="'+esc(ui.q)+'" aria-label="Поиск">'+
     '<select id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="prio">По приоритету</option><option value="priceAsc">Дешевле</option><option value="priceDesc">Дороже</option><option value="name">По алфавиту</option></select></div>':'';
   return '<header class="top"><button class="ib" data-a="drawer" aria-label="Меню">'+svg('menu')+'</button>'+
-    '<h1>'+(arch?'Архив':'Wish<span>&amp;</span>Aim')+'</h1>'+
+    '<h1>'+(arch?'Исполнено':'Wish<span>&amp;</span>Aim')+'</h1>'+
     '<button class="ib'+(ui.q?' dot':'')+'" data-a="search" aria-label="Поиск и фильтры">'+svg(ui.searchOpen?'close':'search')+'</button></header>'+
     search+'<div class="tags" role="group" aria-label="Категории">'+tags+'</div>'+
     '<div class="scroll">'+banner+'<div class="sum" id="sum">'+sumHtml(arch)+'</div><div id="list">'+listHtml(arch)+'</div></div>';
@@ -231,31 +244,51 @@ function profileView(){
     (ui.confirmReset?'<div class="actions"><button class="btn danger" data-a="reset">Да, удалить всё</button><button class="btn" data-a="reset-no">Оставить</button></div>':'<button class="btn danger block" data-a="reset" style="margin-top:6px">Удалить все данные</button>')+
     '</div>';
 }
+function delBtns(w){
+  if(!ui.confirmDel)return '<button class="btn danger wide" data-a="del">'+svg('trash')+' Удалить</button>';
+  var wait=isArch(w)&&ui.delLeft>0;
+  return '<button class="btn danger" data-a="del-yes"'+(wait?' disabled':'')+'>Удалить насовсем'+(wait?' · '+ui.delLeft:'')+'</button><button class="btn" data-a="del-no">Оставить</button>';
+}
 function detailView(w){
   var first=catOf(w.cats[0])||S.cats[0];
+  var done=isArch(w);
   var cats=w.cats.map(catOf).filter(Boolean).map(function(c){return '<span class="chip on k-'+c.color+'" style="height:28px">'+svg(c.icon)+esc(c.name)+'</span>'}).join('');
   var ev=w.eventId&&evOf(w.eventId);
-  var stat=['want','reserved','bought','gifted'].map(function(k){return '<button class="'+(w.status===k?'on':'')+'" data-a="status" data-v="'+k+'">'+({want:'Хочу',reserved:'Резерв',bought:'Куплено',gifted:'Подарено'})[k]+'</button>'}).join('');
-  var pinBtn=isArch(w)?'':'<button class="ib'+(w.pinned?' pinned':'')+'" data-a="pin" aria-pressed="'+(w.pinned?'true':'false')+'" aria-label="'+(w.pinned?'Открепить':'Закрепить')+'" title="'+(w.pinned?'Открепить':'Закрепить')+'">'+svg('pin')+'</button>';
+  var pic=done?(w.donePhoto||w.photo):w.photo;
+  var pinBtn=done?'':'<button class="ib'+(w.pinned?' pinned':'')+'" data-a="pin" aria-pressed="'+(w.pinned?'true':'false')+'" aria-label="'+(w.pinned?'Открепить':'Закрепить')+'" title="'+(w.pinned?'Открепить':'Закрепить')+'">'+svg('pin')+'</button>';
+  var body;
+  if(done){
+    body='<div class="done-stamp">'+svg('star')+'<span>'+(w.status==='gifted'?'Подарили':'Исполнилось')+(w.doneDate?' · '+fmtDate(w.doneDate):'')+'</span></div>'+
+      (w.doneNote?'<div class="block"><small>Подпись</small><p>'+esc(w.doneNote)+'</p></div>':'')+
+      (w.notes?'<div class="block"><small>Заметки</small><p>'+esc(w.notes)+'</p></div>':'')+
+      '<div class="actions">'+
+        '<button class="btn wide" data-a="status" data-v="want">Вернуть в список</button>'+
+        '<button class="btn wide" data-a="fulfill">'+svg('edit')+' Изменить подпись, дату и фото</button>'+
+        delBtns(w)+
+      '</div>';
+  }else{
+    var stat=['want','reserved'].map(function(k){return '<button class="'+(w.status===k?'on':'')+'" data-a="status" data-v="'+k+'">'+STAT[k]+'</button>'}).join('');
+    body='<div class="facts"><div class="fact"><small>Цена</small><b>'+(w.price?fmtPrice(w.price):'не указана')+'</b></div><div class="fact"><small>Приоритет</small><b>'+PRIO[w.prio][0]+'</b></div><div class="fact"><small>К дате</small><b>'+(w.date?fmtDate(w.date):'не задано')+'</b></div></div>'+
+      '<div class="seg" role="group" aria-label="Статус" style="margin-bottom:10px">'+stat+'</div>'+
+      (w.notes?'<div class="block"><small>Заметки</small><p>'+esc(w.notes)+'</p></div>':'')+
+      (ev?'<div class="block"><small>Событие</small><p>'+esc(ev.title)+' · '+fmtDate(ev.date)+'</p></div>':'')+
+      '<div class="actions">'+
+        '<button class="btn primary wide" data-a="fulfill">'+svg('star')+' Исполнилось</button>'+
+        (w.link?'<a class="btn" href="'+esc(w.link)+'" target="_blank" rel="noopener">'+svg('link')+' Открыть ссылку</a>':'<span class="btn" style="opacity:.45">'+svg('link')+' Нет ссылки</span>')+
+        '<button class="btn" data-a="pick-event">'+svg('cal')+' В событие</button>'+
+        '<button class="btn wide" data-a="move">'+svg('grid')+' Переместить в категории</button>'+
+        delBtns(w)+
+      '</div>';
+  }
   return '<header class="top"><button class="ib" data-a="close-detail" aria-label="Назад">'+svg('back')+'</button><h1 style="font-size:15px">Желание</h1><span class="hbtns">'+pinBtn+'<button class="ib" data-a="edit" aria-label="Редактировать">'+svg('edit')+'</button></span></header>'+
     '<div class="scroll k-'+first.color+'">'+
-    '<div class="hero">'+(w.photo?'<img alt="" src="'+w.photo+'">':svg(first.icon))+'</div>'+
+    '<div class="hero">'+(pic?'<img alt="" src="'+pic+'">':svg(first.icon))+'</div>'+
     '<h2 class="dname">'+esc(w.name)+'</h2><div class="chips">'+cats+'</div>'+
-    '<div class="facts"><div class="fact"><small>Цена</small><b>'+(w.price?fmtPrice(w.price):'не указана')+'</b></div><div class="fact"><small>Приоритет</small><b>'+PRIO[w.prio][0]+'</b></div><div class="fact"><small>К дате</small><b>'+(w.date?fmtDate(w.date):'не задано')+'</b></div></div>'+
-    '<div class="seg" role="group" aria-label="Статус" style="margin-bottom:10px">'+stat+'</div>'+
-    (w.notes?'<div class="block"><small>Заметки</small><p>'+esc(w.notes)+'</p></div>':'')+
-    (ev?'<div class="block"><small>Событие</small><p>'+esc(ev.title)+' · '+fmtDate(ev.date)+'</p></div>':'')+
-    '<div class="actions">'+
-      (w.status==='bought'||w.status==='gifted'?'<button class="btn wide" data-a="status" data-v="want">Вернуть в список</button>':'<button class="btn primary wide" data-a="status" data-v="bought">'+svg('check')+' Отметить купленным</button>')+
-      (w.link?'<a class="btn" href="'+esc(w.link)+'" target="_blank" rel="noopener">'+svg('link')+' Открыть ссылку</a>':'<span class="btn" style="opacity:.45">'+svg('link')+' Нет ссылки</span>')+
-      '<button class="btn" data-a="pick-event">'+svg('cal')+' В событие</button>'+
-      '<button class="btn wide" data-a="move">'+svg('grid')+' Переместить в категории</button>'+
-      (ui.confirmDel?'<button class="btn danger" data-a="del-yes">Удалить насовсем</button><button class="btn" data-a="del-no">Оставить</button>':'<button class="btn danger wide" data-a="del">'+svg('trash')+' Удалить</button>')+
-    '</div></div>';
+    body+'</div>';
 }
 function navHtml(){
   var it=function(id,ic,label){return '<button class="it'+(ui.screen===id?' on':'')+'" data-a="goto" data-id="'+id+'" '+(ui.screen===id?'aria-current="page"':'')+'>'+svg(ic)+'<span>'+label+'</span></button>'};
-  return it('home','list','Список')+it('cats','grid','Категории')+'<button class="plus" data-a="add" aria-label="Добавить желание">'+svg('plus')+'</button>'+it('archive','archive','Архив')+it('profile','user','Профиль');
+  return it('home','list','Список')+it('cats','grid','Категории')+'<button class="plus" data-a="add" aria-label="Добавить желание">'+svg('plus')+'</button>'+it('archive','star','Исполнено')+it('profile','user','Профиль');
 }
 
 /* render */
@@ -310,7 +343,7 @@ function saveWish(id){
   var evId=$('#f-event').value,date=$('#f-date').value;
   if(evId&&!date){var ev=evOf(evId);if(ev)date=ev.date}
   var data={name:name,cats:cats,price:Number(String($('#f-price').value).replace(/\D/g,''))||0,date:date,prio:pb?pb.dataset.v:'mid',status:$('#f-status').value,eventId:evId,link:$('#f-link').value.trim(),notes:$('#f-notes').value.trim(),photo:tmpPhoto};
-  if(data.status==='bought'||data.status==='gifted')data.pinned=false;
+  if(isArch(data)){data.pinned=false;var prev=id?wishOf(id):null;if(!prev||!prev.doneDate)data.doneDate=iso(TODAY)}
   if(id){Object.assign(wishOf(id),data);toast('Сохранено')}
   else{S.wishes.push(Object.assign({id:uid(),t:Date.now(),pinned:false},data));toast('Желание добавлено');if(ui.screen!=='home'&&ui.screen!=='archive')ui.screen='home'}
   touch();closeSheet();render();
@@ -365,9 +398,77 @@ function exportSheet(){
 function drawer(){
   $('#drawer').innerHTML='<div class="drawer" data-a="drawer-close"><nav><h2>Wish<span>&amp;</span>Aim</h2>'+
     '<button data-a="goto" data-id="calendar">'+svg('cal')+' Календарь событий</button>'+
-    '<button data-a="goto" data-id="archive">'+svg('archive')+' Архив</button>'+
+    '<button data-a="goto" data-id="archive">'+svg('star')+' Исполнено</button>'+
     '<button data-a="export-open">'+svg('export')+' Экспорт списка</button><span class="grow"></span>'+
     '<button data-a="goto" data-id="profile">'+svg('user')+' Профиль и настройки</button></nav></div>';
+}
+
+/* fulfilled wishes */
+var tmpDonePhoto='';
+function doneSheet(w){
+  var again=isArch(w);
+  tmpDonePhoto=again?(w.donePhoto||''):'';
+  var date=again&&w.doneDate?w.doneDate:iso(TODAY);
+  var gifted=w.status==='gifted';
+  openSheet('<h2>'+(again?'Исполненное желание':'Ура, исполнилось!')+'</h2>'+
+    '<p style="margin:0 0 14px;color:var(--muted)">'+esc(w.name)+'</p>'+
+    '<div class="f"><span>Фото (по желанию)</span><label class="photo"><input id="d-photo" type="file" accept="image/*"><span class="pv" id="d-pv">'+(tmpDonePhoto?'<img alt="" src="'+tmpDonePhoto+'">':svg('image'))+'</span><span>'+(tmpDonePhoto?'Заменить фото':'Добавить фото')+'</span></label></div>'+
+    '<label class="f"><span>Когда</span><input id="d-date" type="date" value="'+esc(date)+'" max="'+iso(TODAY)+'"></label>'+
+    '<div class="f"><span>Как исполнилось</span><div class="seg" id="d-by"><button type="button" class="'+(gifted?'':'on')+'" data-a="seg" data-v="bought">Взял себе</button><button type="button" class="'+(gifted?'on':'')+'" data-a="seg" data-v="gifted">Подарили</button></div></div>'+
+    '<label class="f"><span>Подпись (по желанию)</span><input id="d-note" maxlength="80" value="'+esc(again?w.doneNote:'')+'" placeholder="Например, наконец-то!" autocomplete="off"></label>'+
+    '<div class="actions"><button class="btn" data-a="close">Отмена</button><button class="btn primary" data-a="done-save" data-id="'+w.id+'">Сохранить</button></div>');
+}
+function saveDone(id){
+  var w=wishOf(id);if(!w)return;
+  var again=isArch(w);
+  var today=iso(TODAY),d=$('#d-date').value||today;
+  if(d>today)d=today;
+  var by=$('#d-by .on');
+  w.status=by?by.dataset.v:'bought';
+  w.doneDate=d;w.doneNote=$('#d-note').value.trim();w.donePhoto=tmpDonePhoto;w.pinned=false;
+  tmpDonePhoto='';
+  touch();closeSheet();
+  if(again){render();toast('Сохранено');return}
+  stopDel();ui.detail=null;ui.confirmDel=false;
+  render();confetti();toast('Желание исполнилось');
+}
+function resizePhoto(file,max,cb){
+  var fr=new FileReader();
+  fr.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+      cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+      cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+      cb(cv.toDataURL('image/jpeg',.82));
+    };
+    im.onerror=function(){toast('Не удалось открыть фото')};
+    im.src=fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+function confetti(){
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  var host=$('#phone'),layer=document.createElement('div');
+  layer.className='confetti';layer.setAttribute('aria-hidden','true');
+  var cols=['#F28CB1','#FFB38A','#F4D35E','#7FD8A6','#7DB7F0','#A99BF0'],h='';
+  for(var i=0;i<36;i++){
+    var c=cols[i%6],w=6+Math.random()*6;
+    h+='<i style="left:'+(Math.random()*100).toFixed(1)+'%;width:'+w.toFixed(1)+'px;height:'+(w*1.6).toFixed(1)+'px;background:'+c+';animation-duration:'+(1.6+Math.random()*1.1).toFixed(2)+'s;animation-delay:'+(Math.random()*.5).toFixed(2)+'s;--r:'+Math.round(Math.random()*360)+'deg"></i>';
+  }
+  layer.innerHTML=h;host.appendChild(layer);
+  setTimeout(function(){layer.remove()},3400);
+}
+var delTimer=null;
+function stopDel(){clearInterval(delTimer);delTimer=null;ui.delLeft=0}
+function startDel(){
+  stopDel();ui.delLeft=5;
+  delTimer=setInterval(function(){
+    ui.delLeft--;
+    var b=$('#layer [data-a=del-yes]');
+    if(ui.delLeft<=0){stopDel();if(b){b.textContent='Удалить насовсем';b.disabled=false}}
+    else if(b){b.textContent='Удалить насовсем · '+ui.delLeft}
+  },1000);
 }
 
 /* actions */
@@ -378,7 +479,7 @@ function go(id){
     if(!inMonth&&next){var nd=parse(next.date);ui.calY=nd.getFullYear();ui.calM=nd.getMonth()}
     ui.calSel=null;
   }
-  ui.screen=id;ui.detail=null;ui.confirmDel=false;ui.confirmReset=false;if(id!=='home'&&id!=='archive'){ui.searchOpen=false}$('#drawer').innerHTML='';closeSheet();render()}
+  stopDel();ui.screen=id;ui.detail=null;ui.confirmDel=false;ui.confirmReset=false;if(id!=='home'&&id!=='archive'){ui.searchOpen=false}$('#drawer').innerHTML='';closeSheet();render()}
 document.addEventListener('click',function(ev){
   var t=ev.target.closest('[data-a]');
   if(!t)return;
@@ -394,19 +495,21 @@ document.addEventListener('click',function(ev){
     case 'search':ui.searchOpen=!ui.searchOpen;if(!ui.searchOpen){ui.q=''}render();if(ui.searchOpen){var q=$('#q');if(q)q.focus()}break;
     case 'cat':ui.cat=id||null;render();break;
     case 'add':wishSheet(null);break;
-    case 'open':ui.detail=id;ui.confirmDel=false;renderLayer();break;
-    case 'close-detail':ui.detail=null;ui.confirmDel=false;render();break;
+    case 'open':stopDel();ui.detail=id;ui.confirmDel=false;renderLayer();break;
+    case 'close-detail':stopDel();ui.detail=null;ui.confirmDel=false;render();break;
     case 'edit':if(w)wishSheet(w);break;
-    case 'status':if(w){w.status=v;if(isArch(w))w.pinned=false;touch();toast(v==='bought'?'Отмечено купленным':'Статус: '+STAT[v]);if(isArch(w)&&v!=='want'){ui.detail=null}render()}break;
+    case 'fulfill':if(w)doneSheet(w);break;
+    case 'done-save':saveDone(id);break;
+    case 'status':if(w){var was=isArch(w);w.status=v;if(isArch(w))w.pinned=false;touch();toast(was&&v==='want'?'Желание вернулось в список':'Статус: '+STAT[v]);if(was&&v==='want'){stopDel();ui.confirmDel=false;ui.detail=null}render()}break;
     case 'pin':if(w&&!isArch(w)){
       if(w.pinned){w.pinned=false;touch();render();toast('Откреплено')}
       else if(pinnedList().length>=3){pinSheet(w)}
       else{w.pinned=true;touch();render();toast('Закреплено')}
     }break;
     case 'swap-pin':{var old=wishOf(id);if(old)old.pinned=false;if(w)w.pinned=true;touch();closeSheet();render();toast('Закреплено')}break;
-    case 'del':ui.confirmDel=true;renderLayer();break;
-    case 'del-no':ui.confirmDel=false;renderLayer();break;
-    case 'del-yes':if(w){S.wishes=S.wishes.filter(function(x){return x.id!==w.id});ui.detail=null;ui.confirmDel=false;touch();toast('Желание удалено');render()}break;
+    case 'del':ui.confirmDel=true;if(w&&isArch(w))startDel();renderLayer();break;
+    case 'del-no':stopDel();ui.confirmDel=false;renderLayer();break;
+    case 'del-yes':if(w&&!(ui.delLeft>0)){stopDel();S.wishes=S.wishes.filter(function(x){return x.id!==w.id});ui.detail=null;ui.confirmDel=false;touch();toast('Желание удалено');render()}break;
     case 'move':if(w)moveSheet(w);break;
     case 'move-save':if(w){var c=$$('#f-cats .chip.on').map(function(b){return b.dataset.id});w.cats=c.length?c:['plain'];touch();closeSheet();render();toast('Категории обновлены')}break;
     case 'pick-event':if(w)pickEventSheet(w);break;
@@ -470,24 +573,16 @@ document.addEventListener('change',function(ev){
   var t=ev.target;
   if(t.id==='sort'){ui.sort=t.value;refreshList()}
   if(t.id==='import-file'&&t.files&&t.files[0]){readImport(t.files[0]);t.value=''}
-  if(t.id==='f-photo'&&t.files&&t.files[0]){
-    var fr=new FileReader();
-    fr.onload=function(){
-      var im=new Image();
-      im.onload=function(){
-        var k=Math.min(1,480/Math.max(im.width,im.height)),cv=document.createElement('canvas');
-        cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
-        cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
-        tmpPhoto=cv.toDataURL('image/jpeg',.8);
-        var pv=$('#f-pv');if(pv)pv.innerHTML='<img alt="" src="'+tmpPhoto+'">';
-      };
-      im.src=fr.result;
-    };
-    fr.readAsDataURL(t.files[0]);
+  if((t.id==='f-photo'||t.id==='d-photo')&&t.files&&t.files[0]){
+    var isDone=t.id==='d-photo';
+    resizePhoto(t.files[0],isDone?900:480,function(url){
+      if(isDone){tmpDonePhoto=url}else{tmpPhoto=url}
+      var pv=$(isDone?'#d-pv':'#f-pv');if(pv)pv.innerHTML='<img alt="" src="'+url+'">';
+    });
   }
 });
 document.addEventListener('keydown',function(ev){
-  if(ev.key==='Escape'){if($('#sheet').innerHTML)closeSheet();else if($('#drawer').innerHTML)$('#drawer').innerHTML='';else if(ui.detail){ui.detail=null;render()}}
+  if(ev.key==='Escape'){if($('#sheet').innerHTML)closeSheet();else if($('#drawer').innerHTML)$('#drawer').innerHTML='';else if(ui.detail){stopDel();ui.detail=null;ui.confirmDel=false;render()}}
 });
 
 /* data copy, text export */
@@ -511,6 +606,7 @@ function readImport(file){
         if(typeof w.name!=='string'||!Array.isArray(w.cats))throw 0;
         w.id=w.id||uid();w.t=Number(w.t)||0;w.price=Number(w.price)||0;w.prio=PRIO[w.prio]?w.prio:'mid';w.status=STAT[w.status]?w.status:'want';w.pinned=!!w.pinned&&w.status!=='bought'&&w.status!=='gifted';
         w.notes=w.notes||'';w.link=w.link||'';w.date=w.date||'';w.eventId=w.eventId||'';w.photo=w.photo||'';
+        w.doneDate=/^\d{4}-\d{2}-\d{2}$/.test(w.doneDate||'')?w.doneDate:'';w.doneNote=w.doneNote||'';w.donePhoto=w.donePhoto||'';
       });
       d.events.forEach(function(e){if(typeof e.id!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.date||''))throw 0;e.title=e.title||'Событие';e.type=e.type==='birthday'?'birthday':'holiday';e.remind=REM[e.remind]?e.remind:'none'});
       d.settings=d.settings&&typeof d.settings==='object'?d.settings:{theme:'auto'};

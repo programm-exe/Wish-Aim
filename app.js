@@ -135,14 +135,14 @@ function wishCard(w){
   var cats=w.cats.map(catOf).filter(Boolean).map(function(c){return '<i class="k-'+c.color+'">'+esc(c.name)+'</i>'}).join('');
   var n=PRIO[w.prio][1];
   var ev=w.eventId&&evOf(w.eventId);
-  return '<button class="wish" data-a="open" data-id="'+w.id+'">'+
+  return '<div class="swipe"><button class="sw-del" data-a="swipe-del" data-id="'+w.id+'" tabindex="-1" aria-label="Удалить желание">'+svg('trash')+'<span>Удалить</span></button><button class="wish" data-a="open" data-id="'+w.id+'">'+
     '<span class="body"><span class="wcats">'+cats+'</span>'+
     '<span class="wname">'+(w.pinned?svg('pin','pinmark'):'')+esc(w.name)+'</span>'+
     '<span class="wmeta">'+(w.price?'<span>'+fmtPrice(w.price)+'</span>':'')+'<span class="prio" data-n="'+n+'" title="Приоритет: '+PRIO[w.prio][0]+'"><span></span><span></span><span></span></span>'+
     (w.status!=='want'?'<span class="pill '+w.status+'">'+STAT[w.status]+'</span>':'')+
     (ev?'<span>'+esc(ev.title)+'</span>':'')+
     '</span></span>'+
-    (w.photo?'<img class="wthumb" alt="" src="'+w.photo+'">':'')+'</button>';
+    (w.photo?'<img class="wthumb" alt="" src="'+w.photo+'">':'')+'</button></div>';
 }
 function doneCard(w){
   var c=catOf(w.cats[0])||S.cats[0];
@@ -384,6 +384,7 @@ function navHtml(){
 
 /* render */
 function render(){
+  swipeOpen=null;
   var v={home:homeView,archive:homeView,cats:catsView,calendar:calView,profile:profileView}[ui.screen]();
   $('#screen').innerHTML=v;
   $('#nav').innerHTML=navHtml();
@@ -810,6 +811,44 @@ function go(id){
     ui.calSel=null;
   }
   stopDel();ui.screen=id;ui.detail=null;ui.confirmDel=false;ui.confirmReset=false;if(id!=='home'&&id!=='archive'){ui.searchOpen=false}$('#drawer').innerHTML='';closeSheet();render()}
+/* swipe right on a wish in the list: shows a delete button */
+var SW_W=96,swipe=null,swipeOpen=null,swallow=false;
+function swSet(card,x,anim){card.style.transition=anim?'transform .2s ease-out':'none';card.style.transform=x?'translateX('+x+'px)':'';card.parentNode.classList.toggle('on',x>0)}
+function swClose(){if(swipeOpen){swSet(swipeOpen,0,true);swipeOpen=null}}
+document.addEventListener('pointerdown',function(e){
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  swallow=false;
+  var card=e.target.closest&&e.target.closest('.swipe .wish');
+  if(swipeOpen&&swipeOpen!==card&&!(e.target.closest&&e.target.closest('.sw-del')))swClose();
+  if(!card){swipe=null;return}
+  swipe={card:card,x:e.clientX,y:e.clientY,base:swipeOpen===card?SW_W:0,drag:false,id:e.pointerId};
+});
+document.addEventListener('pointermove',function(e){
+  if(!swipe||e.pointerId!==swipe.id)return;
+  var dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
+  if(!swipe.drag){
+    if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){swipe=null;return}
+    if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy)*1.4)return;
+    swipe.drag=true;try{swipe.card.setPointerCapture(e.pointerId)}catch(x){}
+    if(swipeOpen&&swipeOpen!==swipe.card)swClose();
+  }
+  swSet(swipe.card,Math.max(0,Math.min(SW_W+16,swipe.base+dx)),false);
+});
+function swEnd(e){
+  if(!swipe||e.pointerId!==swipe.id)return;
+  var s0=swipe;swipe=null;
+  if(!s0.drag)return;
+  var m=new WebKitCSSMatrix(getComputedStyle(s0.card).transform).m41,open=m>SW_W/2;
+  swSet(s0.card,open?SW_W:0,true);swipeOpen=open?s0.card:null;
+  swallow=true;
+}
+document.addEventListener('pointerup',swEnd);
+document.addEventListener('pointercancel',swEnd);
+document.addEventListener('click',function(ev){
+  if(swallow){ev.stopPropagation();ev.preventDefault();swallow=false;return}
+  var c=ev.target.closest&&ev.target.closest('.swipe .wish');
+  if(c&&swipeOpen===c){ev.stopPropagation();ev.preventDefault();swClose()}
+},true);
 document.addEventListener('click',function(ev){
   var t=ev.target.closest('[data-a]');
   if(!t)return;
@@ -824,7 +863,7 @@ document.addEventListener('click',function(ev){
     case 'drawer':drawer();break;
     case 'goto':go(id);break;
     case 'search':ui.searchOpen=!ui.searchOpen;if(!ui.searchOpen){ui.q=''}render();if(ui.searchOpen){var q=$('#q');if(q)q.focus()}break;
-    case 'cat':ui.cat=id||null;render();break;
+    case 'cat':swipeOpen=null;ui.cat=id||null;render();break;
     case 'add':wishSheet(null);break;
     case 'open':stopDel();ui.detail=id;ui.confirmDel=false;renderLayer();break;
     case 'close-detail':stopDel();ui.detail=null;ui.confirmDel=false;render();break;
@@ -847,6 +886,7 @@ document.addEventListener('click',function(ev){
     case 'tgt':if(ui.tgtSel===id){ui.detail=id;ui.confirmDel=false;renderLayer()}else{ui.tgtSel=id;refreshTarget()}break;
     case 'tgt-clear':if(ui.tgtSel){ui.tgtSel=null;refreshTarget()}break;
     case 'del':ui.confirmDel=true;if(w&&isArch(w))startDel();renderLayer();break;
+    case 'swipe-del':if(id){S.wishes=S.wishes.filter(function(x){return x.id!==id});touch();render();toast('Желание удалено')}break;
     case 'del-no':stopDel();ui.confirmDel=false;renderLayer();break;
     case 'del-yes':if(w&&!(ui.delLeft>0)){stopDel();S.wishes=S.wishes.filter(function(x){return x.id!==w.id});ui.detail=null;ui.confirmDel=false;touch();toast('Желание удалено');render()}break;
     case 'move':if(w)moveSheet(w);break;

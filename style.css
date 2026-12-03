@@ -301,3 +301,10 @@ button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
 .cardprev canvas.busy{opacity:.45}
 .cardhint{margin:12px 0 0;font-size:12px;color:var(--muted);text-align:center}
 
+
+/* swipe to delete */
+.swipe{position:relative;margin:0 0 10px;border-radius:20px;overflow:hidden}
+.swipe .wish{margin:0;position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.swipe .sw-del{position:absolute;left:0;top:0;bottom:0;width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--danger);color:#fff;font-size:12px;font-weight:600;opacity:0}
+.swipe.on .sw-del{opacity:1}
+.swipe .sw-del .ic{width:20px;height:20px}

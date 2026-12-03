@@ -1,6 +1,10 @@
 /* Кэш для работы без интернета. При обновлении сайта меняйте номер версии ниже. */
-var CACHE = 'wishaim-v6';
+var CACHE = 'wishaim-v7';
 var SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
+  'fonts/onest-cyrillic-400-normal.woff2', 'fonts/onest-cyrillic-500-normal.woff2', 'fonts/onest-cyrillic-600-normal.woff2',
+  'fonts/onest-latin-400-normal.woff2', 'fonts/onest-latin-500-normal.woff2', 'fonts/onest-latin-600-normal.woff2',
+  'fonts/unbounded-cyrillic-500-normal.woff2', 'fonts/unbounded-cyrillic-600-normal.woff2',
+  'fonts/unbounded-latin-500-normal.woff2', 'fonts/unbounded-latin-600-normal.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {

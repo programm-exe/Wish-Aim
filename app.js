@@ -96,8 +96,9 @@ function rollEvents(){
 var S=load();
 if(!S.settings.theme)S.settings.theme='auto';
 rollEvents();
+if(window.WishSync)WishSync.init(S);
 function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.cats&&o.wishes&&o.events&&o.settings)return o}}catch(e){}return seed()}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('Не удалось сохранить: в браузере не хватает места. Уберите фото или сохраните копию данных.');return false}}
+function save(){if(window.WishSync)WishSync.stamp(S);try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('Не удалось сохранить: в браузере не хватает места. Уберите фото или сохраните копию данных.');return false}}
 function touch(){save();applyTheme()}
 function applyTheme(){var t=S.settings.theme,r=document.documentElement;if(t==='light'||t==='dark')r.setAttribute('data-theme',t);else r.removeAttribute('data-theme')}
 
@@ -322,6 +323,7 @@ function profileView(){
     '<div class="row"><span class="bub k-sky">'+svg('cloud')+'</span><span class="grow"><b>Данные хранятся на этом устройстве</b><small>В браузере. Чтобы перенести их на другое устройство, сохраните копию данных и загрузите её там.</small></span></div>'+
     '<div class="actions" style="margin:0 0 6px"><button class="btn" data-a="export-json">'+svg('export')+' Сохранить</button><button class="btn" data-a="import-json">'+svg('archive')+' Загрузить</button></div>'+
     '<input id="import-file" type="file" accept="application/json,.json" hidden>'+
+    (window.WishSync?WishSync.html():'')+
     inst+
     '<div class="sectitle">Оформление</div><div class="seg" role="group" aria-label="Тема">'+th+'</div>'+
     '<div class="sectitle">Прочее</div>'+
@@ -329,7 +331,7 @@ function profileView(){
     '<div class="row"><span class="bub k-peach">'+svg('cal')+'</span><span class="grow"><b>Напоминания</b><small>Показываются на главном экране за неделю или за день до события</small></span></div>'+
     '<div class="row"><span class="bub k-butter">'+svg('link')+'</span><span class="grow"><b>Поделиться списком</b><small>Появится позже</small></span></div>'+
     '<div class="row"><span class="bub k-mint">'+svg('tag')+'</span><span class="grow"><b>Язык</b><small>Русский · другие языки позже</small></span></div>'+
-    (ui.confirmReset?'<div class="actions"><button class="btn danger" data-a="reset">Да, удалить всё</button><button class="btn" data-a="reset-no">Оставить</button></div>':'<button class="btn danger block" data-a="reset" style="margin-top:6px">Удалить все данные</button>')+
+    (ui.confirmReset?(window.WishSync&&WishSync.on()?'<p class="hint">Вы вошли в аккаунт: данные удалятся и на других ваших устройствах.</p>':'')+'<div class="actions"><button class="btn danger" data-a="reset">Да, удалить всё</button><button class="btn" data-a="reset-no">Оставить</button></div>':'<button class="btn danger block" data-a="reset" style="margin-top:6px">Удалить все данные</button>')+
     '</div>';
 }
 function delBtns(w){
@@ -814,6 +816,7 @@ document.addEventListener('click',function(ev){
   var a=t.dataset.a,id=t.dataset.id,v=t.dataset.v;
   if(a==='scrim'||a==='drawer-close'){if(ev.target!==t)return}
   var w=ui.detail?wishOf(ui.detail):null;
+  if(a.indexOf('sync-')===0){if(window.WishSync)WishSync.act(a);return}
   switch(a){
     case 'scrim':closeSheet();break;
     case 'close':closeSheet();break;
@@ -989,6 +992,14 @@ window.addEventListener('appinstalled',function(){deferredPrompt=null;if(ui.scre
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){})}
 
+window.WishApp={
+  get:function(){return S},
+  commit:function(){save();render()},
+  refreshProfile:function(){if(ui.screen==='profile'&&!$('#sheet').innerHTML)render()},
+  sheet:function(h){openSheet(h)},closeSheet:closeSheet,toast:toast,svg:svg,
+  iconOk:function(n){return !!IC[n]},
+  resetLocal:function(){S=seed();rollEvents();ui.cat=null;ui.detail=null;ui.q='';save()}
+};
 applyTheme();
 render();
 })();

@@ -1,7 +1,8 @@
 (function(){
 'use strict';
 var KEY='wishaim.data.v1';
-var VERSION='v10'; /* показывается в Профиле: менять вместе с номером в sw.js */
+var VERSION='v12';
+var LINK_API='https://wish-aim-kaspi.kissingbog.workers.dev/'; /* адрес помощника для ссылок Kaspi (Cloudflare Worker); пока пусто, кнопка скрыта */ /* показывается в Профиле: менять вместе с номером в sw.js */
 var $=function(s,r){return (r||document).querySelector(s)};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
@@ -423,6 +424,7 @@ function wishSheet(w){
     '<div class="f"><span>Приоритет</span><div class="seg" id="f-prio">'+prio+'</div></div>'+
     '<div class="row2"><label class="f"><span>Статус</span><select id="f-status">'+st+'</select></label><label class="f"><span>Событие</span><select id="f-event">'+evs+'</select></label></div>'+
     '<label class="f"><span>Ссылка на магазин</span><input id="f-link" type="url" value="'+esc(e.link)+'" placeholder="https://"></label>'+
+    (LINK_API?'<button type="button" class="btn block" id="f-fill" data-a="link-fill" style="margin:-4px 0 12px">'+svg('link')+' Заполнить по ссылке</button>':'')+
     '<label class="f"><span>Заметки</span><textarea id="f-notes" placeholder="Размер, цвет, модель">'+esc(e.notes)+'</textarea></label>'+
     '<div class="f"><span>Фото</span><label class="photo"><input id="f-photo" type="file" accept="image/*"><span class="pv" id="f-pv">'+(e.photo?'<img alt="" src="'+e.photo+'">':svg('image'))+'</span><span>Выбрать фото</span></label><button type="button" class="btn block photo-paste" data-a="photo-paste" data-v="f">'+svg('image')+' Вставить из буфера</button><p class="hint">Скопируйте картинку и нажмите кнопку. На компьютере можно просто нажать Ctrl+V или перетащить файл сюда.</p></div>'+
     '<div class="actions"><button class="btn" data-a="close">Отмена</button><button class="btn primary" data-a="save-wish" data-id="'+(w?w.id:'')+'">Сохранить</button></div>');
@@ -888,6 +890,7 @@ document.addEventListener('click',function(ev){
     case 'tgt':if(ui.tgtSel===id){ui.detail=id;ui.confirmDel=false;renderLayer()}else{ui.tgtSel=id;refreshTarget()}break;
     case 'tgt-clear':if(ui.tgtSel){ui.tgtSel=null;refreshTarget()}break;
     case 'del':ui.confirmDel=true;if(w&&isArch(w))startDel();renderLayer();break;
+    case 'link-fill':fillFromLink();break;
     case 'photo-paste':pasteFromClipboard(v==='d');break;
     case 'swipe-del':if(id){S.wishes=S.wishes.filter(function(x){return x.id!==id});touch();render();toast('Желание удалено')}break;
     case 'del-no':stopDel();ui.confirmDel=false;renderLayer();break;
@@ -950,6 +953,10 @@ document.addEventListener('input',function(ev){
   var t=ev.target;
   if(t.id==='q'){ui.q=t.value;refreshList();var b=$('.top .ib:last-child');if(b)b.classList.toggle('dot',!!ui.q)}
   if(t.id==='f-name'&&t.value.trim()){var er=$('#f-err');if(er)er.hidden=true}
+  if(t.id==='f-link'&&/\s/.test(t.value.trim())){
+    var sh=splitShared(t.value);
+    if(sh){t.value=sh.url;var nm=$('#f-name');if(nm&&sh.name&&!nm.value.trim()){nm.value=sh.name;toast('Название взято из текста со ссылкой')}}
+  }
 });
 document.addEventListener('change',function(ev){
   var t=ev.target;
@@ -958,12 +965,40 @@ document.addEventListener('change',function(ev){
   if((t.id==='f-photo'||t.id==='d-photo')&&t.files&&t.files[0]){setPhoto(t.id==='d-photo',t.files[0])}
 });
 /* photo from clipboard, paste event or drag and drop */
-function setPhoto(isDone,blob){
+function setPhoto(isDone,blob,after){
   if(!blob||!/^image\//.test(blob.type||'image/'))return toast('Это не картинка');
   resizePhoto(blob,isDone?900:480,function(url){
     if(isDone){tmpDonePhoto=url}else{tmpPhoto=url}
     var pv=$(isDone?'#d-pv':'#f-pv');if(pv)pv.innerHTML='<img alt="" src="'+url+'">';
-    toast('Фото добавлено');
+    if(after)after();else toast('Фото добавлено');
+  });
+}
+var SHOP_RE=/^https?:\/\/([\w-]+\.)*(kaspi\.kz|wildberries\.[a-z]+|wb\.ru)\//i;
+/* из приложения магазина ссылка приходит вместе с названием: «Кружка ...\nhttps://...». Разделяем их. */
+function splitShared(txt){
+  var m=String(txt).match(/https?:\/\/\S+/);if(!m)return null;
+  var name=String(txt).replace(m[0],' ').replace(/\s+/g,' ').trim().slice(0,120);
+  return {url:m[0].replace(/[.,;)]+$/,''),name:name};
+}
+function fillFromLink(){
+  var inp=$('#f-link'),btn=$('#f-fill');if(!inp||!btn)return;
+  var u=inp.value.trim();
+  if(!SHOP_RE.test(u)){toast('Пока работает со ссылками Kaspi.kz и Wildberries');return}
+  btn.disabled=true;btn.textContent='Ищу…';
+  var got=[];
+  fetch(LINK_API+'?u='+encodeURIComponent(u)).then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw 0;return j})}).then(function(d){
+    if(d.url)inp.value=d.url;
+    var n=$('#f-name');if(n&&d.title&&!n.value.trim()){n.value=d.title;got.push('название')}
+    var pr=$('#f-price');if(pr&&d.price&&!Number(String(pr.value).replace(/\D/g,''))){pr.value=d.price;got.push('цену')}
+    if(d.image&&!tmpPhoto){
+      return fetch(LINK_API+'?img='+encodeURIComponent(d.image)).then(function(r){return r.ok?r.blob():null}).then(function(b){
+        if(!b)return;return new Promise(function(res){setPhoto(false,b,function(){got.push('фото');res()})});
+      }).catch(function(){});
+    }
+  }).then(function(){
+    toast(got.length?'Заполнено: '+got.join(', '):'Ничего нового не нашлось');
+  }).catch(function(){toast('Не получилось прочитать ссылку. Заполните вручную')}).then(function(){
+    var b=$('#f-fill');if(b){b.disabled=false;b.innerHTML=svg('link')+' Заполнить по ссылке'}
   });
 }
 function photoField(){return $('#d-photo')?'d':($('#f-photo')?'f':'')}

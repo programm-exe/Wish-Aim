@@ -1,6 +1,7 @@
 (function(){
 'use strict';
 var KEY='wishaim.data.v1';
+var VERSION='v9'; /* показывается в Профиле: менять вместе с номером в sw.js */
 var $=function(s,r){return (r||document).querySelector(s)};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
@@ -332,6 +333,7 @@ function profileView(){
     '<div class="row"><span class="bub k-butter">'+svg('link')+'</span><span class="grow"><b>Поделиться списком</b><small>Появится позже</small></span></div>'+
     '<div class="row"><span class="bub k-mint">'+svg('tag')+'</span><span class="grow"><b>Язык</b><small>Русский · другие языки позже</small></span></div>'+
     (ui.confirmReset?(window.WishSync&&WishSync.on()?'<p class="hint">Вы вошли в аккаунт: данные удалятся и на других ваших устройствах.</p>':'')+'<div class="actions"><button class="btn danger" data-a="reset">Да, удалить всё</button><button class="btn" data-a="reset-no">Оставить</button></div>':'<button class="btn danger block" data-a="reset" style="margin-top:6px">Удалить все данные</button>')+
+    '<p class="hint" style="text-align:center;margin-top:18px">Wish&amp;Aim · версия '+VERSION+'</p>'+
     '</div>';
 }
 function delBtns(w){

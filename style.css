@@ -308,3 +308,5 @@ button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
 .swipe .sw-del{position:absolute;left:0;top:0;bottom:0;width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--danger);color:#fff;font-size:12px;font-weight:600;opacity:0}
 .swipe.on .sw-del{opacity:1}
 .swipe .sw-del .ic{width:20px;height:20px}
+
+.photo-paste{margin-top:8px}

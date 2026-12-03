@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 var KEY='wishaim.data.v1';
-var VERSION='v9'; /* показывается в Профиле: менять вместе с номером в sw.js */
+var VERSION='v10'; /* показывается в Профиле: менять вместе с номером в sw.js */
 var $=function(s,r){return (r||document).querySelector(s)};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
@@ -424,7 +424,7 @@ function wishSheet(w){
     '<div class="row2"><label class="f"><span>Статус</span><select id="f-status">'+st+'</select></label><label class="f"><span>Событие</span><select id="f-event">'+evs+'</select></label></div>'+
     '<label class="f"><span>Ссылка на магазин</span><input id="f-link" type="url" value="'+esc(e.link)+'" placeholder="https://"></label>'+
     '<label class="f"><span>Заметки</span><textarea id="f-notes" placeholder="Размер, цвет, модель">'+esc(e.notes)+'</textarea></label>'+
-    '<div class="f"><span>Фото</span><label class="photo"><input id="f-photo" type="file" accept="image/*"><span class="pv" id="f-pv">'+(e.photo?'<img alt="" src="'+e.photo+'">':svg('image'))+'</span><span>Выбрать фото</span></label></div>'+
+    '<div class="f"><span>Фото</span><label class="photo"><input id="f-photo" type="file" accept="image/*"><span class="pv" id="f-pv">'+(e.photo?'<img alt="" src="'+e.photo+'">':svg('image'))+'</span><span>Выбрать фото</span></label><button type="button" class="btn block photo-paste" data-a="photo-paste" data-v="f">'+svg('image')+' Вставить из буфера</button><p class="hint">Скопируйте картинку и нажмите кнопку. На компьютере можно просто нажать Ctrl+V или перетащить файл сюда.</p></div>'+
     '<div class="actions"><button class="btn" data-a="close">Отмена</button><button class="btn primary" data-a="save-wish" data-id="'+(w?w.id:'')+'">Сохранить</button></div>');
   if(!w){var n=$('#f-name');if(n)n.focus()}
 }
@@ -745,7 +745,7 @@ function doneSheet(w){
   var gifted=w.status==='gifted';
   openSheet('<h2>'+(again?'Исполненное желание':'Ура, исполнилось!')+'</h2>'+
     '<p style="margin:0 0 14px;color:var(--muted)">'+esc(w.name)+'</p>'+
-    '<div class="f"><span>Фото (по желанию)</span><label class="photo"><input id="d-photo" type="file" accept="image/*"><span class="pv" id="d-pv">'+(tmpDonePhoto?'<img alt="" src="'+tmpDonePhoto+'">':svg('image'))+'</span><span>'+(tmpDonePhoto?'Заменить фото':'Добавить фото')+'</span></label></div>'+
+    '<div class="f"><span>Фото (по желанию)</span><label class="photo"><input id="d-photo" type="file" accept="image/*"><span class="pv" id="d-pv">'+(tmpDonePhoto?'<img alt="" src="'+tmpDonePhoto+'">':svg('image'))+'</span><span>'+(tmpDonePhoto?'Заменить фото':'Добавить фото')+'</span></label><button type="button" class="btn block photo-paste" data-a="photo-paste" data-v="d">'+svg('image')+' Вставить из буфера</button><p class="hint">Скопируйте картинку и нажмите кнопку. На компьютере можно просто нажать Ctrl+V или перетащить файл сюда.</p></div>'+
     '<label class="f"><span>Когда</span><input id="d-date" type="date" value="'+esc(date)+'" max="'+iso(TODAY)+'"></label>'+
     '<div class="f"><span>Как исполнилось</span><div class="seg" id="d-by"><button type="button" class="'+(gifted?'':'on')+'" data-a="seg" data-v="bought">Взял себе</button><button type="button" class="'+(gifted?'on':'')+'" data-a="seg" data-v="gifted">Подарили</button></div></div>'+
     '<label class="f"><span>Подпись (по желанию)</span><input id="d-note" maxlength="80" value="'+esc(again?w.doneNote:'')+'" placeholder="Например, наконец-то!" autocomplete="off"></label>'+
@@ -888,6 +888,7 @@ document.addEventListener('click',function(ev){
     case 'tgt':if(ui.tgtSel===id){ui.detail=id;ui.confirmDel=false;renderLayer()}else{ui.tgtSel=id;refreshTarget()}break;
     case 'tgt-clear':if(ui.tgtSel){ui.tgtSel=null;refreshTarget()}break;
     case 'del':ui.confirmDel=true;if(w&&isArch(w))startDel();renderLayer();break;
+    case 'photo-paste':pasteFromClipboard(v==='d');break;
     case 'swipe-del':if(id){S.wishes=S.wishes.filter(function(x){return x.id!==id});touch();render();toast('Желание удалено')}break;
     case 'del-no':stopDel();ui.confirmDel=false;renderLayer();break;
     case 'del-yes':if(w&&!(ui.delLeft>0)){stopDel();S.wishes=S.wishes.filter(function(x){return x.id!==w.id});ui.detail=null;ui.confirmDel=false;touch();toast('Желание удалено');render()}break;
@@ -954,13 +955,44 @@ document.addEventListener('change',function(ev){
   var t=ev.target;
   if(t.id==='sort'){ui.sort=t.value;refreshList()}
   if(t.id==='import-file'&&t.files&&t.files[0]){readImport(t.files[0]);t.value=''}
-  if((t.id==='f-photo'||t.id==='d-photo')&&t.files&&t.files[0]){
-    var isDone=t.id==='d-photo';
-    resizePhoto(t.files[0],isDone?900:480,function(url){
-      if(isDone){tmpDonePhoto=url}else{tmpPhoto=url}
-      var pv=$(isDone?'#d-pv':'#f-pv');if(pv)pv.innerHTML='<img alt="" src="'+url+'">';
-    });
-  }
+  if((t.id==='f-photo'||t.id==='d-photo')&&t.files&&t.files[0]){setPhoto(t.id==='d-photo',t.files[0])}
+});
+/* photo from clipboard, paste event or drag and drop */
+function setPhoto(isDone,blob){
+  if(!blob||!/^image\//.test(blob.type||'image/'))return toast('Это не картинка');
+  resizePhoto(blob,isDone?900:480,function(url){
+    if(isDone){tmpDonePhoto=url}else{tmpPhoto=url}
+    var pv=$(isDone?'#d-pv':'#f-pv');if(pv)pv.innerHTML='<img alt="" src="'+url+'">';
+    toast('Фото добавлено');
+  });
+}
+function photoField(){return $('#d-photo')?'d':($('#f-photo')?'f':'')}
+function imageOf(dt){
+  if(!dt)return null;var f=dt.files&&dt.files[0];
+  if(f&&/^image\//.test(f.type))return f;
+  var it=dt.items||[];for(var i=0;i<it.length;i++){if(it[i].kind==='file'&&/^image\//.test(it[i].type))return it[i].getAsFile()}
+  return null;
+}
+function pasteFromClipboard(isDone){
+  if(!navigator.clipboard||!navigator.clipboard.read){toast('Этот браузер не умеет вставлять картинки кнопкой. Нажмите Ctrl+V');return}
+  navigator.clipboard.read().then(function(items){
+    for(var i=0;i<items.length;i++){
+      var ty=items[i].types.filter(function(x){return /^image\//.test(x)})[0];
+      if(ty)return items[i].getType(ty).then(function(b){setPhoto(isDone,b)});
+    }
+    toast('В буфере нет картинки. Сначала скопируйте её');
+  }).catch(function(e){toast(e&&e.name==='NotAllowedError'?'Нет доступа к буферу: разрешите вставку в браузере':'Не удалось вставить картинку')});
+}
+document.addEventListener('paste',function(ev){
+  var k=photoField();if(!k)return;
+  var f=imageOf(ev.clipboardData);if(!f)return;
+  ev.preventDefault();setPhoto(k==='d',f);
+});
+document.addEventListener('dragover',function(ev){if(photoField()&&ev.dataTransfer&&Array.prototype.indexOf.call(ev.dataTransfer.types||[],'Files')>-1)ev.preventDefault()});
+document.addEventListener('drop',function(ev){
+  var k=photoField();if(!k)return;
+  var f=imageOf(ev.dataTransfer);if(!f)return;
+  ev.preventDefault();setPhoto(k==='d',f);
 });
 document.addEventListener('keydown',function(ev){
   if(ev.key==='Escape'){if($('#sheet').innerHTML)closeSheet();else if($('#drawer').innerHTML)$('#drawer').innerHTML='';else if(ui.detail){stopDel();ui.detail=null;ui.confirmDel=false;render()}}

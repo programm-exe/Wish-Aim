@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 var KEY='wishaim.data.v1';
-var VERSION='v12';
+var VERSION='v13';
 var LINK_API='https://wish-aim-kaspi.kissingbog.workers.dev/'; /* адрес помощника для ссылок Kaspi (Cloudflare Worker); пока пусто, кнопка скрыта */ /* показывается в Профиле: менять вместе с номером в sw.js */
 var $=function(s,r){return (r||document).querySelector(s)};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
@@ -376,7 +376,7 @@ function detailView(w){
   }
   return '<header class="top"><button class="ib" data-a="close-detail" aria-label="Назад">'+svg('back')+'</button><h1 style="font-size:15px">Желание</h1><span class="hbtns">'+pinBtn+'<button class="ib" data-a="edit" aria-label="Редактировать">'+svg('edit')+'</button></span></header>'+
     '<div class="scroll k-'+first.color+'">'+
-    '<div class="hero">'+(pic?'<img alt="" src="'+pic+'">':svg(first.icon))+'</div>'+
+    '<div class="hero'+(pic?' sq':'')+'">'+(pic?'<img alt="" src="'+pic+'">':svg(first.icon))+'</div>'+
     '<h2 class="dname">'+esc(w.name)+'</h2><div class="chips">'+cats+'</div>'+
     body+'</div>';
 }
@@ -962,6 +962,7 @@ document.addEventListener('change',function(ev){
   var t=ev.target;
   if(t.id==='sort'){ui.sort=t.value;refreshList()}
   if(t.id==='import-file'&&t.files&&t.files[0]){readImport(t.files[0]);t.value=''}
+  if(t.id==='f-price'){var pn=Number(String(t.value).replace(/\D/g,''));if(pn)t.value=roundPrice(pn)}
   if((t.id==='f-photo'||t.id==='d-photo')&&t.files&&t.files[0]){setPhoto(t.id==='d-photo',t.files[0])}
 });
 /* photo from clipboard, paste event or drag and drop */
@@ -973,6 +974,8 @@ function setPhoto(isDone,blob,after){
     if(after)after();else toast('Фото добавлено');
   });
 }
+/* цену округляем до сотен: 1199 -> 1200, так проще читать; мелочь меньше 100 не трогаем */
+function roundPrice(n){n=Number(n)||0;return n>=100?Math.round(n/100)*100:n}
 var SHOP_RE=/^https?:\/\/([\w-]+\.)*(kaspi\.kz|wildberries\.[a-z]+|wb\.ru)\//i;
 /* из приложения магазина ссылка приходит вместе с названием: «Кружка ...\nhttps://...». Разделяем их. */
 function splitShared(txt){
@@ -989,7 +992,7 @@ function fillFromLink(){
   fetch(LINK_API+'?u='+encodeURIComponent(u)).then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw 0;return j})}).then(function(d){
     if(d.url)inp.value=d.url;
     var n=$('#f-name');if(n&&d.title&&!n.value.trim()){n.value=d.title;got.push('название')}
-    var pr=$('#f-price');if(pr&&d.price&&!Number(String(pr.value).replace(/\D/g,''))){pr.value=d.price;got.push('цену')}
+    var pr=$('#f-price');if(pr&&d.price&&!Number(String(pr.value).replace(/\D/g,''))){pr.value=roundPrice(d.price);got.push('цену')}
     if(d.image&&!tmpPhoto){
       return fetch(LINK_API+'?img='+encodeURIComponent(d.image)).then(function(r){return r.ok?r.blob():null}).then(function(b){
         if(!b)return;return new Promise(function(res){setPhoto(false,b,function(){got.push('фото');res()})});

@@ -41,6 +41,7 @@ var IC={
  cloud:'<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5 4.8 4.8 0 0 1 17 18z"/>',
  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
  pin:'<path d="M9 4h6l-1 5.5 3 3H7l3-3z"/><path d="M12 12.5V20"/>',
+ grip:'<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
  share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/>'
 };
 var PICK_ICONS=['list','gift','cake','tree','heart','star','plane','laptop','shirt','book','cup','tag'];
@@ -104,7 +105,7 @@ function save(){if(window.WishSync)WishSync.stamp(S);try{localStorage.setItem(KE
 function touch(){save();applyTheme()}
 function applyTheme(){var t=S.settings.theme,r=document.documentElement;if(t==='light'||t==='dark')r.setAttribute('data-theme',t);else r.removeAttribute('data-theme')}
 
-var ui={view:S.settings.view==='target'?'target':'list',tgtSel:null,screen:'home',cat:null,q:'',sort:'new',searchOpen:false,detail:null,calY:TODAY.getFullYear(),calM:TODAY.getMonth(),calSel:null,confirmDel:false,confirmReset:false,delLeft:0};
+var ui={view:S.settings.view==='target'?'target':'list',tgtSel:null,screen:'home',cat:null,q:'',sort:'manual',searchOpen:false,detail:null,calY:TODAY.getFullYear(),calM:TODAY.getMonth(),calSel:null,confirmDel:false,confirmReset:false,delLeft:0};
 var catOf=function(id){return S.cats.filter(function(c){return c.id===id})[0]};
 var evOf=function(id){return S.events.filter(function(e){return e.id===id})[0]};
 var wishOf=function(id){return S.wishes.filter(function(w){return w.id===id})[0]};
@@ -125,6 +126,7 @@ function visible(arch){
     if(arch){var da=a.doneDate||'',db=b.doneDate||'';if(da!==db)return da<db?1:-1;return b.t-a.t}
     var pa=a.pinned?1:0,pb=b.pinned?1:0;
     if(pa!==pb)return pb-pa;
+    if(s==='manual')return (a.ord!=null?a.ord:-1)-(b.ord!=null?b.ord:-1)||b.t-a.t;
     if(s==='prio')return pr[b.prio]-pr[a.prio]||b.t-a.t;
     if(s==='priceAsc')return a.price-b.price;
     if(s==='priceDesc')return b.price-a.price;
@@ -137,7 +139,8 @@ function wishCard(w){
   var cats=w.cats.map(catOf).filter(Boolean).map(function(c){return '<i class="k-'+c.color+'">'+esc(c.name)+'</i>'}).join('');
   var n=PRIO[w.prio][1];
   var ev=w.eventId&&evOf(w.eventId);
-  return '<div class="swipe"><button class="sw-del" data-a="swipe-del" data-id="'+w.id+'" tabindex="-1" aria-label="Удалить желание">'+svg('trash')+'<span>Удалить</span></button><button class="wish" data-a="open" data-id="'+w.id+'">'+
+  var man=ui.sort==='manual';
+  return '<div class="swipe'+(man?' m':'')+'">'+(man?'<span class="drag-h" role="button" aria-label="Перетащить, чтобы изменить порядок" title="Перетащить">'+svg('grip')+'</span>':'')+'<button class="sw-del" data-a="swipe-del" data-id="'+w.id+'" tabindex="-1" aria-label="Удалить желание">'+svg('trash')+'<span>Удалить</span></button><button class="wish" data-a="open" data-id="'+w.id+'">'+
     '<span class="body"><span class="wcats">'+cats+'</span>'+
     '<span class="wname">'+(w.pinned?svg('pin','pinmark'):'')+esc(w.name)+'</span>'+
     '<span class="wmeta">'+(w.price?'<span>'+fmtPrice(w.price)+'</span>':'')+'<span class="prio" data-n="'+n+'" title="Приоритет: '+PRIO[w.prio][0]+'"><span></span><span></span><span></span></span>'+
@@ -181,7 +184,7 @@ function homeView(){
   var banner=(!arch&&!ui.q)?ups.map(function(u){return '<button class="upnext" data-a="goto" data-id="calendar">'+svg('cal')+'<span>'+esc(u.title)+'</span><small>'+leftText(daysLeft(u.date))+'</small></button>'}).join(''):'';
   var tgt=!arch&&ui.view==='target';
   var search=(ui.searchOpen&&!tgt)?'<div class="searchrow"><input id="q" type="search" placeholder="Поиск по желаниям" value="'+esc(ui.q)+'" aria-label="Поиск">'+
-    '<select id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="prio">По приоритету</option><option value="priceAsc">Дешевле</option><option value="priceDesc">Дороже</option><option value="name">По алфавиту</option></select></div>':'';
+    '<select id="sort" aria-label="Сортировка"><option value="manual">Мой порядок</option><option value="new">Сначала новые</option><option value="prio">По приоритету</option><option value="priceAsc">Дешевле</option><option value="priceDesc">Дороже</option><option value="name">По алфавиту</option></select></div>':'';
   return '<header class="top"><button class="ib" data-a="drawer" aria-label="Меню">'+svg('menu')+'</button>'+
     '<h1>'+(arch?'Исполнено':'Wish<span>&amp;</span>Aim')+'</h1>'+
     (tgt?'<span class="ib"></span>':'<button class="ib'+(ui.q?' dot':'')+'" data-a="search" aria-label="Поиск и фильтры">'+svg(ui.searchOpen?'close':'search')+'</button>')+'</header>'+(arch?'':viewRow())+
@@ -815,6 +818,71 @@ function go(id){
     ui.calSel=null;
   }
   stopDel();ui.screen=id;ui.detail=null;ui.confirmDel=false;ui.confirmReset=false;if(id!=='home'&&id!=='archive'){ui.searchOpen=false}$('#drawer').innerHTML='';closeSheet();render()}
+/* порядок желаний: тянем за значок справа, режим «Мой порядок» */
+function applyOrder(ids){
+  var key=function(w){return w.ord!=null?w.ord:-1};
+  var G=S.wishes.filter(function(w){return !isArch(w)}).sort(function(a,b){return key(a)-key(b)||b.t-a.t});
+  var pos=[];G.forEach(function(w,i){if(ids.indexOf(w.id)>-1)pos.push(i)});
+  ids.forEach(function(id,k){G[pos[k]]=wishOf(id)});
+  G.forEach(function(w,i){if(w.ord!==i)w.ord=i});
+  touch();render();
+}
+var drag=null;
+function dragUpdate(){
+  var d=drag;if(!d)return;
+  var tr=d.y-d.y0+(d.sc.scrollTop-d.sc0);
+  d.box.style.transform='translateY('+tr+'px)';
+  var c=d.rects[d.idx].top+d.sc0+d.h/2+tr,to=0;
+  d.rects.forEach(function(r,j){if(j!==d.idx&&r.top+d.sc0+r.h/2<c)to++});
+  d.to=to;
+  d.items.forEach(function(el,j){
+    if(j===d.idx)return;
+    var m=0;
+    if(d.idx<to&&j>d.idx&&j<=to)m=-d.step;
+    else if(d.idx>to&&j>=to&&j<d.idx)m=d.step;
+    el.style.transform=m?'translateY('+m+'px)':'';
+  });
+}
+function dragTick(){
+  var d=drag;if(!d)return;
+  var r=d.sc.getBoundingClientRect(),v=0;
+  if(d.y<r.top+70)v=-Math.min(14,(r.top+70-d.y)/5);
+  else if(d.y>r.bottom-70)v=Math.min(14,(d.y-(r.bottom-70))/5);
+  if(v){d.sc.scrollTop+=v;dragUpdate()}
+  d.raf=requestAnimationFrame(dragTick);
+}
+document.addEventListener('pointerdown',function(e){
+  var h=e.target.closest&&e.target.closest('.drag-h');if(!h)return;
+  var box=h.closest('.swipe'),items=[].slice.call(document.querySelectorAll('#list .swipe')),idx=items.indexOf(box);
+  if(idx<0)return;
+  e.preventDefault();
+  if(typeof swClose==='function')swClose();
+  var sc=$('.scroll');
+  drag={pid:e.pointerId,box:box,items:items,idx:idx,to:idx,y0:e.clientY,y:e.clientY,sc:sc,sc0:sc.scrollTop,h:box.offsetHeight,step:box.offsetHeight+10,
+    rects:items.map(function(el){var r=el.getBoundingClientRect();return {top:r.top,h:r.height}})};
+  try{h.setPointerCapture(e.pointerId)}catch(x){}
+  box.classList.add('drag');
+  items.forEach(function(el,j){if(j!==idx)el.style.transition='transform .15s ease-out'});
+  drag.raf=requestAnimationFrame(dragTick);
+});
+document.addEventListener('pointermove',function(e){
+  if(!drag||e.pointerId!==drag.pid)return;
+  drag.y=e.clientY;dragUpdate();
+});
+function dragEnd(e,commit){
+  if(!drag||e.pointerId!==drag.pid)return;
+  var d=drag;drag=null;cancelAnimationFrame(d.raf);
+  d.box.classList.remove('drag');
+  d.items.forEach(function(el){el.style.transform='';el.style.transition=''});
+  if(commit&&d.to!==d.idx){
+    var ids=d.items.map(function(el){return el.querySelector('.wish').dataset.id});
+    var moved=ids.splice(d.idx,1)[0];ids.splice(d.to,0,moved);
+    applyOrder(ids);
+  }
+}
+document.addEventListener('pointerup',function(e){dragEnd(e,true)});
+document.addEventListener('pointercancel',function(e){dragEnd(e,false)});
+
 /* swipe right on a wish in the list: shows a delete button */
 var SW_W=96,swipe=null,swipeOpen=null,swallow=false;
 function swSet(card,x,anim){card.style.transition=anim?'transform .2s ease-out':'none';card.style.transform=x?'translateX('+x+'px)':'';card.parentNode.classList.toggle('on',x>0)}
@@ -822,6 +890,7 @@ function swClose(){if(swipeOpen){swSet(swipeOpen,0,true);swipeOpen=null}}
 document.addEventListener('pointerdown',function(e){
   if(e.pointerType==='mouse'&&e.button!==0)return;
   swallow=false;
+  if(e.target.closest&&e.target.closest('.drag-h'))return;
   var card=e.target.closest&&e.target.closest('.swipe .wish');
   if(swipeOpen&&swipeOpen!==card&&!(e.target.closest&&e.target.closest('.sw-del')))swClose();
   if(!card){swipe=null;return}
